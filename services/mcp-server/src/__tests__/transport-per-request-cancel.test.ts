@@ -20,6 +20,7 @@ jest.mock("../modules/dispatch/index", () => ({
 import { handleIsoRequest } from "../iso/isoServer";
 import { handleMainMcpRequest } from "../transport/buildMcpServer";
 import { CustomHTTPTransport } from "../transport/CustomHTTPTransport";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 
 type Entry = (r: Request, a: any) => Promise<Response>;
 const ENTRIES: [string, Entry][] = [
@@ -80,6 +81,18 @@ describe.each(ENTRIES)("%s endpoint", (_name, entry) => {
     ["tool call that asks for a task", { ...call(6), params: { ...call(6).params, task: { ttl: 1 } } }],
   ])("a %s gets its reply", async (_n, body) => {
     expect(await replyIds(body)).toEqual([6]);
+  });
+
+  it("another notification in a batch with a request reaches the Server", async () => {
+    // The SDK calls `this.oninitialized` when notifications/initialized arrives; a prototype accessor observes it.
+    const initialized = jest.fn();
+    Object.defineProperty(Server.prototype, "oninitialized", { configurable: true, get: () => initialized, set: () => {} });
+    try {
+      expect(await replyIds([call(1), { jsonrpc: "2.0", method: "notifications/initialized" }])).toEqual([1]);
+      expect(initialized).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (Server.prototype as { oninitialized?: unknown }).oninitialized;
+    }
   });
 
   it("a request named notifications/cancelled is told the method is not found", async () => {
