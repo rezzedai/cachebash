@@ -1,5 +1,19 @@
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { isJSONRPCRequest, JSONRPCMessage, MessageExtraInfo, RequestId } from "@modelcontextprotocol/sdk/types.js";
+import { isJSONRPCNotification, isJSONRPCRequest, JSONRPCMessage, MessageExtraInfo, RequestId } from "@modelcontextprotocol/sdk/types.js";
+
+/** The ids a POST gets replies for: those of its requests. A POST with none has nothing to wait for. */
+export function requestIds(messages: JSONRPCMessage[]): RequestId[] {
+  return messages.filter(isJSONRPCRequest).map((m) => m.id);
+}
+
+/**
+ * A cancel notification is not given to the Server: the SDK sends no reply for a cancelled request, so this POST
+ * would wait for it until the timeout. The protocol lets a receiver ignore a cancel. A request of the same name is
+ * not a notification and gets its reply.
+ */
+function isCancelNotification(message: JSONRPCMessage): boolean {
+  return isJSONRPCNotification(message) && message.method === "notifications/cancelled";
+}
 
 /**
  * Transport for exactly one POST. handleMcpPost makes a new one, with a new Server, for each POST and closes both
@@ -45,12 +59,13 @@ export class CustomHTTPTransport implements Transport {
   async handleRequest(messages: JSONRPCMessage[]): Promise<JSONRPCMessage[]> {
     if (this.used) throw new Error("CustomHTTPTransport handles one request only");
     this.used = true;
-    this.awaiting = messages.filter((m) => isJSONRPCRequest(m)).map((m) => (m as { id: RequestId }).id);
+    this.awaiting = requestIds(messages);
 
     let timer: NodeJS.Timeout | undefined;
     const answered = new Promise<void>((resolve) => { this.finish = resolve; });
     try {
       for (const message of messages) {
+        if (isCancelNotification(message)) continue;
         this.onmessage?.(message);
       }
       timer = setTimeout(() => this.finish?.(), this.responseTimeoutMs);
@@ -62,7 +77,7 @@ export class CustomHTTPTransport implements Transport {
     }
   }
 
-  /** For a POST of notifications only: delivers them without waiting for anything. */
+  /** For a POST without a request: delivers the messages without waiting for anything. */
   async deliver(messages: JSONRPCMessage[]): Promise<void> {
     if (this.used) throw new Error("CustomHTTPTransport handles one request only");
     this.used = true;
