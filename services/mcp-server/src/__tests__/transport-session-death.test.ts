@@ -14,7 +14,7 @@ jest.mock("../transport/SessionManager.js", () => ({
 }));
 jest.mock("../firebase/client.js", () => ({ getFirestore: jest.fn() }));
 
-import { CustomHTTPTransport } from "../transport/CustomHTTPTransport";
+import { handleMcpPost } from "../transport/handleMcpPost";
 
 const auth: any = { userId: "u1", keyProgramId: "vector", apiKeyHash: "h", capabilities: [], rateLimitTier: "free" };
 
@@ -26,11 +26,9 @@ function req(sessionId: string): Request {
   });
 }
 
-function make(): CustomHTTPTransport {
-  const t = new CustomHTTPTransport({ responseQueueTimeout: 10, enableDnsRebindingProtection: false } as any);
-  t.onmessage = () => {};
-  return t;
-}
+const config = { responseQueueTimeout: 10, enableDnsRebindingProtection: false } as any;
+const server = (): any => ({ connect: async (t: any) => { t.onmessage = () => {}; } });
+const send = (sessionId: string) => handleMcpPost(req(sessionId), auth, server, config);
 
 describe("SESSION_DEATH telemetry", () => {
   beforeEach(() => {
@@ -39,22 +37,20 @@ describe("SESSION_DEATH telemetry", () => {
   });
 
   it("(a) program_id is the credential principal, not unknown", async () => {
-    await make().handleRequest(req("sess-a"), auth);
+    await send("sess-a");
     const deaths = emitEvent.mock.calls.filter((c) => c[1].event_type === "SESSION_DEATH");
     expect(deaths).toHaveLength(1);
     expect(deaths[0][1].program_id).toBe("vector");
   });
 
   it("(b) 3 requests with the same invalid id emit 1 event", async () => {
-    const t = make();
-    for (let i = 0; i < 3; i++) await t.handleRequest(req("sess-b"), auth);
+    for (let i = 0; i < 3; i++) await send("sess-b");
     expect(emitEvent.mock.calls.filter((c) => c[1].event_type === "SESSION_DEATH")).toHaveLength(1);
   });
 
   it("distinct invalid ids each emit once", async () => {
-    const t = make();
-    await t.handleRequest(req("sess-c1"), auth);
-    await t.handleRequest(req("sess-c2"), auth);
+    await send("sess-c1");
+    await send("sess-c2");
     expect(emitEvent.mock.calls.filter((c) => c[1].event_type === "SESSION_DEATH")).toHaveLength(2);
   });
 });

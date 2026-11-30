@@ -19,13 +19,6 @@ jest.mock("@modelcontextprotocol/sdk/types.js", () => ({
   ListToolsRequestSchema: Symbol("ListToolsRequestSchema"),
 }));
 
-jest.mock("../transport/CustomHTTPTransport.js", () => ({
-  CustomHTTPTransport: jest.fn().mockImplementation(() => ({
-    handleRequest: jest.fn(),
-    currentAuth: null,
-  })),
-}));
-
 jest.mock("../middleware/rateLimiter.js", () => ({
   checkRateLimit: jest.fn(() => true),
   getRateLimitResetIn: jest.fn(() => 0),
@@ -92,12 +85,12 @@ describe("ISO Tool Registry — Handler/Definition Parity", () => {
 
   beforeAll(async () => {
     // Dynamic import to allow mocks to take effect
-    const { createIsoServer } = await import("../iso/isoServer.js");
+    const { buildIsoServer } = await import("../iso/isoServer.js");
 
     // Extract handlers via the ListToolsRequest handler
     // We need to read the handlers from the module scope
     // Since ISO_TOOL_HANDLERS is not exported, we verify indirectly:
-    // the createIsoServer function wires up Server with handlers whose
+    // the buildIsoServer function wires up Server with handlers whose
     // keys must match the definition names.
     //
     // We'll verify by checking the tool definitions and their names.
@@ -141,9 +134,8 @@ describe("ISO Tool Registry — Handler/Definition Parity", () => {
     expect(names).toContain("relay_query_message_history");
   });
 
-  it("createIsoServer should initialize without errors", async () => {
-    const { createIsoServer } = await import("../iso/isoServer.js");
-    const result = await createIsoServer();
-    expect(result).toHaveProperty("transport");
+  it("buildIsoServer should initialize without errors", async () => {
+    const { buildIsoServer } = await import("../iso/isoServer.js");
+    expect(buildIsoServer({ userId: "u" } as any)).toHaveProperty("setRequestHandler");
   });
 });
