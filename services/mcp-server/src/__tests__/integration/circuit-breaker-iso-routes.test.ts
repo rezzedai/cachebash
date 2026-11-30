@@ -169,16 +169,15 @@ describe("WS-3 ISO transport enforcement — POST /v1/iso/mcp CallToolRequestSch
     });
   }
 
-  /** Boots isoServer.ts and returns its captured CallToolRequestSchema handler + the mocked transport instance. */
-  async function bootIsoCallToolHandler(): Promise<{
+  /** Boots isoServer.ts and returns its captured CallToolRequestSchema handler for one auth context. */
+  async function bootIsoCallToolHandler(authContext: AuthContext): Promise<{
     callTool: (request: { params: { name: string; arguments: unknown } }, extra?: unknown) => Promise<any>;
-    transport: { currentAuth: AuthContext | null };
   }> {
     const { Server } = await import("@modelcontextprotocol/sdk/server/index.js");
     const { CallToolRequestSchema } = await import("@modelcontextprotocol/sdk/types.js");
-    const { createIsoServer } = await import("../../iso/isoServer.js");
+    const { buildIsoServer } = await import("../../iso/isoServer.js");
 
-    const { transport } = await createIsoServer();
+    buildIsoServer(authContext);
 
     const serverMock = Server as unknown as jest.Mock;
     const instance = serverMock.mock.results[serverMock.mock.results.length - 1].value;
@@ -187,15 +186,13 @@ describe("WS-3 ISO transport enforcement — POST /v1/iso/mcp CallToolRequestSch
     );
     if (!registration) throw new Error("isoServer.ts did not register a CallToolRequestSchema handler");
 
-    return { callTool: registration[1], transport: transport as any };
+    return { callTool: registration[1] };
   }
 
   it("denies a key without the required capability before the handler runs", async () => {
     await setCeilings({ perKeyLimit: 100, orgLimit: 100 });
-    const { callTool, transport } = await bootIsoCallToolHandler();
-
     // Key has dispatch.* but NOT relay.write — relay_send_message must be denied.
-    transport.currentAuth = auth({ capabilities: ["dispatch.read", "dispatch.write"] });
+    const { callTool } = await bootIsoCallToolHandler(auth({ capabilities: ["dispatch.read", "dispatch.write"] }));
 
     const result = await callTool({
       params: { name: "relay_send_message", arguments: { target: "iso", message_type: "STATUS", message: "hi" } },
@@ -209,9 +206,7 @@ describe("WS-3 ISO transport enforcement — POST /v1/iso/mcp CallToolRequestSch
 
   it("allows a key with the required capability through to the handler", async () => {
     await setCeilings({ perKeyLimit: 100, orgLimit: 100 });
-    const { callTool, transport } = await bootIsoCallToolHandler();
-
-    transport.currentAuth = auth();
+    const { callTool } = await bootIsoCallToolHandler(auth());
 
     const result = await callTool({
       params: { name: "relay_send_message", arguments: { target: "iso", message_type: "STATUS", message: "hi" } },
@@ -223,8 +218,7 @@ describe("WS-3 ISO transport enforcement — POST /v1/iso/mcp CallToolRequestSch
 
   it("the N+1th mutating call in the window is denied by the breaker before the handler runs", async () => {
     await setCeilings({ perKeyLimit: 1, orgLimit: 100 });
-    const { callTool, transport } = await bootIsoCallToolHandler();
-    transport.currentAuth = auth();
+    const { callTool } = await bootIsoCallToolHandler(auth());
 
     const first = await callTool({ params: { name: "dispatch_create_task", arguments: { title: "t1", target: "basher" } } });
     expect(first.isError).toBeFalsy();
@@ -246,8 +240,7 @@ describe("WS-3 ISO transport enforcement — POST /v1/iso/mcp CallToolRequestSch
 
   it("fails closed: denies mutating calls but allows reads when the tenant has no ceilings doc", async () => {
     // No setCeilings() call — tenant has no _meta/ceilings doc at all.
-    const { callTool, transport } = await bootIsoCallToolHandler();
-    transport.currentAuth = auth();
+    const { callTool } = await bootIsoCallToolHandler(auth());
 
     const mutation = await callTool({ params: { name: "dispatch_create_task", arguments: { title: "t1", target: "basher" } } });
     expect(mutation.isError).toBe(true);
@@ -295,15 +288,14 @@ describe("WS-2 gap closure: ISO transport (/v1/iso/mcp) usage metering", () => {
     };
   }
 
-  async function bootIsoCallToolHandler(): Promise<{
+  async function bootIsoCallToolHandler(authContext: AuthContext): Promise<{
     callTool: (request: { params: { name: string; arguments: unknown } }, extra?: unknown) => Promise<any>;
-    transport: { currentAuth: AuthContext | null };
   }> {
     const { Server } = await import("@modelcontextprotocol/sdk/server/index.js");
     const { CallToolRequestSchema } = await import("@modelcontextprotocol/sdk/types.js");
-    const { createIsoServer } = await import("../../iso/isoServer.js");
+    const { buildIsoServer } = await import("../../iso/isoServer.js");
 
-    const { transport } = await createIsoServer();
+    buildIsoServer(authContext);
 
     const serverMock = Server as unknown as jest.Mock;
     const instance = serverMock.mock.results[serverMock.mock.results.length - 1].value;
@@ -312,7 +304,7 @@ describe("WS-2 gap closure: ISO transport (/v1/iso/mcp) usage metering", () => {
     );
     if (!registration) throw new Error("isoServer.ts did not register a CallToolRequestSchema handler");
 
-    return { callTool: registration[1], transport: transport as any };
+    return { callTool: registration[1] };
   }
 
   /** Usage counters are deliberately fire-and-forget — poll the emulator until the write lands. */
@@ -332,8 +324,7 @@ describe("WS-2 gap closure: ISO transport (/v1/iso/mcp) usage metering", () => {
   }
 
   it("a seat-enrolled key calling a tool via /v1/iso/mcp increments BOTH the tenant and seat counters", async () => {
-    const { callTool, transport } = await bootIsoCallToolHandler();
-    transport.currentAuth = auth({ seatId: "seat-iso-1" });
+    const { callTool } = await bootIsoCallToolHandler(auth({ seatId: "seat-iso-1" }));
 
     const result = await callTool({ params: { name: "dispatch_get_tasks", arguments: {} } });
     expect(result.isError).toBeFalsy();
@@ -344,8 +335,7 @@ describe("WS-2 gap closure: ISO transport (/v1/iso/mcp) usage metering", () => {
   });
 
   it("a non-seat key calling a tool via /v1/iso/mcp increments the tenant counter but writes no seats entry", async () => {
-    const { callTool, transport } = await bootIsoCallToolHandler();
-    transport.currentAuth = auth(); // no seatId
+    const { callTool } = await bootIsoCallToolHandler(auth()); // no seatId
 
     const result = await callTool({ params: { name: "dispatch_get_tasks", arguments: {} } });
     expect(result.isError).toBeFalsy();
@@ -362,8 +352,7 @@ describe("WS-2 gap closure: ISO transport (/v1/iso/mcp) usage metering", () => {
       windowMs: 60_000,
       paused: false,
     });
-    const { callTool, transport } = await bootIsoCallToolHandler();
-    transport.currentAuth = auth({ seatId: "seat-iso-2" });
+    const { callTool } = await bootIsoCallToolHandler(auth({ seatId: "seat-iso-2" }));
 
     const result = await callTool({ params: { name: "dispatch_create_task", arguments: { title: "t1", target: "basher" } } });
     expect(result.isError).toBeFalsy();

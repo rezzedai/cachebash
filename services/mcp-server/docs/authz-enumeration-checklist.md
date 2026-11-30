@@ -12,7 +12,7 @@ Base: `ca8600cc52cd5150a3106bec850d19789df3b601` (build: pin production Node 22 
 
 N is the count of TOOL_HANDLERS keys in the default (full) profile: 110. TOOL_DEFINITIONS has 107; the three usage_* handlers (usage_get_usage, usage_get_invoice, usage_set_budget) have handlers and no definition. request_help is lite-profile only and is enumerated as a 111th entry with profile "lite"; it is not in the 110.
 
-115 site records, 111 handler entries, 0 AST baseline rows.
+116 site records, 111 handler entries, 0 AST baseline rows.
 
 | Disposition | Records |
 |---|---|
@@ -22,10 +22,10 @@ N is the count of TOOL_HANDLERS keys in the default (full) profile: 110. TOOL_DE
 | ADDRESSED | 5 |
 | ATTRIBUTION | 8 |
 | NOT-IDENTITY | 11 |
-| ESCALATE | 72 |
-| **Total** | **115** |
+| ESCALATE | 73 |
+| **Total** | **116** |
 
-Status: pending 18, done 97.
+Status: pending 19, done 97.
 
 ## Method
 
@@ -73,7 +73,7 @@ Sites are keyed by handler and expression, not by line. `line_at_base` is the fi
 | NOT-IDENTITY | regex hit that is not a caller argument, with the reason |
 | ESCALATE | disposition not readable from the code; evidence and a recommendation given, ISO and VECTOR decide |
 
-## ESCALATE (72)
+## ESCALATE (73)
 
 Each record gives the evidence and a recommendation. The builder picks nothing; ISO reviews every record and VECTOR reviews ESCALATE, ADDRESSED and ATTRIBUTION.
 
@@ -419,11 +419,19 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 - Evidence: wakeTarget takes a tenant userId, a target and a callerSource label and has no principal parameter. Callers pass a validated target (ADDRESSED) or a service-account request (index.ts:613).
 - Recommendation: ADDRESSED for target, ATTRIBUTION for callerSource; the open item is the internal route's lack of a principal (see the index.ts record).
 
-### `CustomHTTPTransport.(module):parsed.sessionId`
+### `handleMcpPost.handleDelete:parsed.sessionId`
 
-- Where: `transport/CustomHTTPTransport.ts`, handler `(module)`, expression `parsed.sessionId`, line 165 at base, 10 occurrence(s).
+- Where: `transport/handleMcpPost.ts`, handler `handleDelete`, expression `parsed.sessionId`, line 223 at base, 3 occurrence(s).
 - Tool: none; transports none; effect read; decided by ISO; closes in ISO-assign.
-- Binding today: none; caller-chosen header, an invalid id still proceeds (CustomHTTPTransport.ts:184-187).
+- Binding today: none; caller-chosen header, an invalid id still proceeds (handleMcpPost.ts SESSION_DEATH branch).
+- Evidence: parsed.sessionId comes from a caller-chosen header. An invalid id proceeds under Bearer auth (:147-150). A heartbeat updates sessions/{header}.lastHeartbeat for any program in the tenant (:159). DELETE removes any mcp_sessions document in the tenant (:230). It is an identity-selecting argument, not protocol framing alone.
+- Recommendation: Bind the header id to the principal that created the MCP session (SELF-ONLY on session ownership) before the heartbeat write and the DELETE. ISO to assign the PR.
+
+### `handleMcpPost.handlePost:parsed.sessionId`
+
+- Where: `transport/handleMcpPost.ts`, handler `handlePost`, expression `parsed.sessionId`, line 156 at base, 7 occurrence(s).
+- Tool: none; transports none; effect read; decided by ISO; closes in ISO-assign.
+- Binding today: none; caller-chosen header, an invalid id still proceeds (handleMcpPost.ts SESSION_DEATH branch).
 - Evidence: parsed.sessionId comes from a caller-chosen header. An invalid id proceeds under Bearer auth (:147-150). A heartbeat updates sessions/{header}.lastHeartbeat for any program in the tenant (:159). DELETE removes any mcp_sessions document in the tenant (:230). It is an identity-selecting argument, not protocol framing alone.
 - Recommendation: Bind the header id to the principal that created the MCP session (SELF-ONLY on session ownership) before the heartbeat write and the DELETE. ISO to assign the PR.
 
@@ -876,7 +884,8 @@ Four classes. Each is a record with `regex: none` and an anchor the test checks 
 | trace.queryTracesHandler:args.programId | a | 2 | 223 | ESCALATE | C-5 | PR-L | false |
 | onDemandWake.wakeTarget:userId,target,callerSource | c | 1 | 208 | ESCALATE | ISO | ISO-assign | false |
 | callback.isAllowedPrincipal:p.uid | b | 1 | 48 | NOT-IDENTITY | ISO | n/a | false |
-| CustomHTTPTransport.(module):parsed.sessionId | b | 10 | 165 | ESCALATE | ISO | ISO-assign | false |
+| handleMcpPost.handleDelete:parsed.sessionId | b | 3 | 223 | ESCALATE | ISO | ISO-assign | false |
+| handleMcpPost.handlePost:parsed.sessionId | b | 7 | 156 | ESCALATE | ISO | ISO-assign | false |
 | rest.route GET /v1/tasks/stats:query.target | a | 1 | 316 | FOREIGN-READ | C-5 | PR-M | false |
 | rest.route GET /v1/messages/unread:query.sessionId | a | 1 | 424 | SELF-ONLY | ISO | PR-M | false |
 | rest.route GET /v1/messages:query.sessionId | a | 1 | 453 | ESCALATE | C-5 | PR-K | false |

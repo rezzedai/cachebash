@@ -8,7 +8,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { CustomHTTPTransport } from "../transport/CustomHTTPTransport.js";
+import { handleMcpPost } from "../transport/handleMcpPost.js";
 import { AuthContext } from "../auth/authValidator.js";
 import { getTasksHandler, createTaskHandler, claimTaskHandler, completeTaskHandler } from "../modules/dispatch/index.js";
 import { getMessagesHandler, sendMessageHandler, getDeadLettersHandler, getSentMessagesHandler, queryMessageHistoryHandler } from "../modules/relay.js";
@@ -51,20 +51,12 @@ const ISO_TOOL_HANDLERS: Record<string, (auth: AuthContext, args: any) => Promis
   sprint_get_sprint: getSprintHandler,
 };
 
-export async function createIsoServer(): Promise<{
-  transport: CustomHTTPTransport;
-}> {
+/** The /v1/iso/mcp Server for one POST. `auth` is the caller of that POST. */
+export function buildIsoServer(auth: AuthContext): Server {
   const server = new Server(
     { name: "cachebash-iso", version: "2.0.0" },
     { capabilities: { tools: {} } }
   );
-
-  const transport = new CustomHTTPTransport({
-    sessionTimeout: 60 * 60 * 1000,
-    enableDnsRebindingProtection: false,
-    strictAcceptHeader: false,
-    responseQueueTimeout: 120_000,
-  });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: ISO_TOOL_DEFINITIONS,
@@ -73,8 +65,8 @@ export async function createIsoServer(): Promise<{
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
     const sessionId = extra?.sessionId;
-    // Stateless: auth derived from Bearer token via transport.currentAuth (set per-request)
-    const authContext = transport.currentAuth as AuthContext | null;
+    // Stateless: auth derived from the Bearer token of this POST
+    const authContext = auth as AuthContext | null;
     const correlationId = generateCorrelationId();
     const audit = createAuditLogger(correlationId, authContext?.userId || "unknown");
     const startTime = Date.now();
@@ -173,6 +165,9 @@ export async function createIsoServer(): Promise<{
     }
   });
 
-  await server.connect(transport);
-  return { transport };
+  return server;
+}
+
+export function handleIsoRequest(request: Request, auth: AuthContext): Promise<Response> {
+  return handleMcpPost(request, auth, buildIsoServer);
 }

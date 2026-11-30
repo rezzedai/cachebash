@@ -132,20 +132,6 @@ export interface RateLimitResult {
   tier?: string;
 }
 
-// --- Per-request rate limit headers storage ---
-
-const pendingHeaders = new Map<string, RateLimitResult>();
-
-export function setRateLimitResult(sessionId: string, result: RateLimitResult): void {
-  pendingHeaders.set(sessionId, result);
-}
-
-export function consumeRateLimitResult(sessionId: string): RateLimitResult | undefined {
-  const result = pendingHeaders.get(sessionId);
-  pendingHeaders.delete(sessionId);
-  return result;
-}
-
 // --- Main enforcement ---
 
 /**
@@ -316,8 +302,6 @@ export function cleanupRateLimits(): void {
       windows.set(key, pruned);
     }
   }
-  // Clean stale pending headers
-  pendingHeaders.clear();
 }
 
 // --- Legacy exports (backward compat) ---
