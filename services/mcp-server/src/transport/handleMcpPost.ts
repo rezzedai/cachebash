@@ -1,5 +1,5 @@
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CustomHTTPTransport } from "./CustomHTTPTransport.js";
+import { CustomHTTPTransport, requestIds } from "./CustomHTTPTransport.js";
 import { SessionManager } from "./SessionManager.js";
 import { emitEvent } from "../modules/events.js";
 import { TransportConfig, ParsedRequest, TransportResponse, SessionInfo } from "./types.js";
@@ -91,7 +91,8 @@ export async function handleMcpPost(
         });
     }
   } catch (error) {
-    return toResponse(internalErrorResponse(error instanceof Error ? error.message : String(error)));
+    // A TypeError here comes from a body of the wrong shape; its text stays on the server.
+    return toResponse(internalErrorResponse(error instanceof TypeError ? "Internal error" : error instanceof Error ? error.message : String(error)));
   }
 }
 
@@ -205,6 +206,10 @@ async function handlePost(
   // One transport and one Server for this POST. Both hold this caller's context only and are closed when it ends.
   const sid = session.sessionId;
   const transport = await connectOne(config, sid, build, authContext);
+  if (requestIds(messages).length === 0) {
+    await transport.deliver(messages);
+    return new Response(null, { status: 202, headers: { "Mcp-Session-Id": sid } });
+  }
   const responses = await transport.handleRequest(messages);
 
   if (responses.length === 0) {

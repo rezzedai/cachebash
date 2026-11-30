@@ -1,6 +1,11 @@
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { isJSONRPCRequest, JSONRPCMessage, MessageExtraInfo, RequestId } from "@modelcontextprotocol/sdk/types.js";
 
+/** The ids a POST gets replies for: those of its requests. A POST with none has nothing to wait for. */
+export function requestIds(messages: JSONRPCMessage[]): RequestId[] {
+  return messages.filter(isJSONRPCRequest).map((m) => m.id);
+}
+
 /**
  * Transport for exactly one POST. handleMcpPost makes a new one, with a new Server, for each POST and closes both
  * when the POST is answered. The session id is fixed at construction.
@@ -45,7 +50,7 @@ export class CustomHTTPTransport implements Transport {
   async handleRequest(messages: JSONRPCMessage[]): Promise<JSONRPCMessage[]> {
     if (this.used) throw new Error("CustomHTTPTransport handles one request only");
     this.used = true;
-    this.awaiting = messages.filter((m) => isJSONRPCRequest(m)).map((m) => (m as { id: RequestId }).id);
+    this.awaiting = requestIds(messages);
 
     let timer: NodeJS.Timeout | undefined;
     const answered = new Promise<void>((resolve) => { this.finish = resolve; });
@@ -62,7 +67,7 @@ export class CustomHTTPTransport implements Transport {
     }
   }
 
-  /** For a POST of notifications only: delivers them without waiting for anything. */
+  /** For a POST without a request: delivers the messages without waiting for anything. */
   async deliver(messages: JSONRPCMessage[]): Promise<void> {
     if (this.used) throw new Error("CustomHTTPTransport handles one request only");
     this.used = true;
