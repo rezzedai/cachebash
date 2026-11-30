@@ -115,6 +115,22 @@ describe.each(ENTRIES)("%s endpoint", (_name, entry) => {
     },
   );
 
+  it.each<[string, string]>([
+    ["a string", '"x-marker-123"'],
+    ["a string with a line that looks like a frame", '"x\\n    at x-marker-123"'],
+    ["a batch of a string", '["x-marker-123"]'],
+  ])("logs the error name and frames only, without the body (%s)", async (_n, body) => {
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    const call = await post(entry, body);
+    expect(call.response!.status).toBe(500);
+    expect(log).toHaveBeenCalledTimes(1);
+    const logged = log.mock.calls[0].map(String).join("\n");
+    expect(logged).not.toContain("x-marker-123");
+    expect(logged).not.toContain("operator");
+    expect(logged).toContain("TypeError");
+    expect(logged).toMatch(/\n\s*at /);
+  });
+
   it.each(["5", '"x"', "null", "true", "[5]"])("the body %s gets 500 without the runtime error text", async (body) => {
     const call = await post(entry, body);
     expect(call.response!.status).toBe(500);

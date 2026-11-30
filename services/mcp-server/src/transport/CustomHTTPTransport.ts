@@ -1,9 +1,18 @@
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { isJSONRPCRequest, JSONRPCMessage, MessageExtraInfo, RequestId } from "@modelcontextprotocol/sdk/types.js";
+import { isJSONRPCNotification, isJSONRPCRequest, JSONRPCMessage, MessageExtraInfo, RequestId } from "@modelcontextprotocol/sdk/types.js";
 
 /** The ids a POST gets replies for: those of its requests. A POST with none has nothing to wait for. */
 export function requestIds(messages: JSONRPCMessage[]): RequestId[] {
   return messages.filter(isJSONRPCRequest).map((m) => m.id);
+}
+
+/**
+ * A cancel notification is not given to the Server: the SDK sends no reply for a cancelled request, so this POST
+ * would wait for it until the timeout. The protocol lets a receiver ignore a cancel. A request of the same name is
+ * not a notification and gets its reply.
+ */
+function isCancelNotification(message: JSONRPCMessage): boolean {
+  return isJSONRPCNotification(message) && message.method === "notifications/cancelled";
 }
 
 /**
@@ -56,6 +65,7 @@ export class CustomHTTPTransport implements Transport {
     const answered = new Promise<void>((resolve) => { this.finish = resolve; });
     try {
       for (const message of messages) {
+        if (isCancelNotification(message)) continue;
         this.onmessage?.(message);
       }
       timer = setTimeout(() => this.finish?.(), this.responseTimeoutMs);

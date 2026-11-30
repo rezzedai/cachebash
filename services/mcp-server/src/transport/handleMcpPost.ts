@@ -91,9 +91,19 @@ export async function handleMcpPost(
         });
     }
   } catch (error) {
-    // A TypeError here comes from a body of the wrong shape; its text stays on the server.
+    // A TypeError here comes from a body of the wrong shape, or from a defect of ours. Its text can hold the body,
+    // so it is neither sent nor logged: the log gets the name and the frames.
+    if (error instanceof TypeError) console.error(`[Transport] ${error.name}\n${frames(error)}`);
     return toResponse(internalErrorResponse(error instanceof TypeError ? "Internal error" : error instanceof Error ? error.message : String(error)));
   }
+}
+
+/** The "at ..." lines of a stack. The message is cut out first, since one of its lines can look like a frame. */
+function frames(error: Error): string {
+  const stack = error.stack ?? "";
+  const at = stack.indexOf(error.message);
+  if (at === -1) return "";
+  return stack.slice(at + error.message.length).split("\n").filter((line) => line.trimStart().startsWith("at ")).join("\n");
 }
 
 async function connectOne(
