@@ -15,9 +15,14 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { DEFAULT_CEILINGS } from "../src/middleware/circuitBreaker.js";
 
 // Per-tenant overrides keyed by Firestore userId (auth.userId at runtime).
+const MAIN_TENANT_UID = process.env.CACHEBASH_TENANT_UID ?? "";
+if (!MAIN_TENANT_UID) {
+  console.error("ERROR: set CACHEBASH_TENANT_UID to the main fleet tenant's Firestore userId");
+  process.exit(1);
+}
 const OVERRIDES: Record<string, { perKeyLimit: number; orgLimit: number; windowMs: number }> = {
   // Main Grid fleet — 29 programs share this org; each program is its own key.
-  "7viFKVtl5lgzguhFoZlnYYrqeDG2": { perKeyLimit: 100, orgLimit: 1500, windowMs: 60_000 },
+  [MAIN_TENANT_UID]: { perKeyLimit: 100, orgLimit: 1500, windowMs: 60_000 },
   // Dispatcher — single key, high task-mutation volume (claim/complete/create/retry).
   "T0NWeYZIfcY7cvLK4BrOEIzaUHJ2": { perKeyLimit: 120, orgLimit: 300, windowMs: 60_000 },
 };

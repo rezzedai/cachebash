@@ -1,12 +1,12 @@
 {
   "plan": "PLAN-W3",
   "date": "2026-08-31",
-  "tenant": "7viFKVtl5lgzguhFoZlnYYrqeDG2",
+  "tenant": "<tenant-uid>",
   "export": {
     "file": "expired-open-tasks.ndjson",
     "storage": "Durable local path outside git and outside the ephemeral session scratch directory. Path reported to ISO out-of-band, not committed here.",
     "note": "Bodies are NOT committed to git (may contain operational detail). This manifest (ids/counts/hash only) is safe to commit.",
-    "query": "collection('tenants/7viFKVtl5lgzguhFoZlnYYrqeDG2/tasks').where('status','==','created') [paged, no composite index], then client-side filter: expiresAt present && expiresAt.toDate() <= now",
+    "query": "collection('tenants/<tenant-uid>/tasks').where('status','==','created') [paged, no composite index], then client-side filter: expiresAt present && expiresAt.toDate() <= now",
     "why_paged_not_composite_index": "Avoids creating a new (status, expiresAt) composite index in production. The single-field equality query needs no index Firestore doesn't already maintain.",
     "status_created_count_before_export": 31758,
     "status_created_count_after_export": 31758,

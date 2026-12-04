@@ -21,11 +21,11 @@
  * auth.userId resolves to at runtime, e.g. a Firebase uid) — NOT always a
  * lowercase slug.
  *   GOOGLE_CLOUD_PROJECT=cachebash-app npx tsx \
- *     services/mcp-server/scripts/seed-ceilings.ts 7viFKVtl5lgzguhFoZlnYYrqeDG2
+ *     services/mcp-server/scripts/seed-ceilings.ts <tenant-uid>
  *
  *   # override defaults:
  *   GOOGLE_CLOUD_PROJECT=cachebash-app npx tsx \
- *     services/mcp-server/scripts/seed-ceilings.ts 7viFKVtl5lgzguhFoZlnYYrqeDG2 \
+ *     services/mcp-server/scripts/seed-ceilings.ts <tenant-uid> \
  *     '{"perKeyLimit":50,"orgLimit":300,"windowMs":60000}'
  *
  * Idempotent: merges into the existing doc rather than clobbering it, so
@@ -41,11 +41,11 @@ import { DEFAULT_CEILINGS } from "../src/middleware/circuitBreaker.js";
 function parseArgs(): { org: string; overrides: Record<string, unknown> } {
   const org = process.argv[2];
   // Real tenant ids are Firestore/Firebase userIds and are mixed-case
-  // (e.g. "7viFKVtl5lgzguhFoZlnYYrqeDG2") — the breaker keys ceilings by
+  // (e.g. "<tenant-uid>") — the breaker keys ceilings by
   // auth.userId verbatim (circuitBreaker.ts), so a lowercase-only pattern
   // here would reject every real tenant and silently seed nothing.
   if (!org || !/^[a-zA-Z0-9_-]{1,64}$/.test(org)) {
-    console.error('ERROR: pass a tenant/org id (the tenant\'s Firestore userId) as argv[1], e.g. "7viFKVtl5lgzguhFoZlnYYrqeDG2". Must match ^[a-zA-Z0-9_-]{1,64}$');
+    console.error('ERROR: pass a tenant/org id (the tenant\'s Firestore userId) as argv[1], e.g. "<tenant-uid>". Must match ^[a-zA-Z0-9_-]{1,64}$');
     process.exit(1);
   }
   const raw = process.argv[3];

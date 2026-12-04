@@ -20,7 +20,7 @@
  *   ✗ grid-deployer SA — Firestore READ-ONLY in prod → every write 403s.
  *   ✓ owner ADC — `gcloud auth application-default login` as an owner, then this
  *     script picks it up via firebase-admin's ADC. The active owner gcloud
- *     account (e.g. christian@rezzed.ai) is the standing write credential.
+ *     account (the owner's account) is the standing write credential.
  *
  * ── Schema (the other gotcha) ─────────────────────────────────────────────────
  *   keyIndex            → TOP-LEVEL  `keyIndex/{sha256(rawKey)}`

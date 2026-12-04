@@ -383,7 +383,7 @@
       "guards": [
         "(OAuth sign-in; no tool handler)"
       ],
-      "note": "Read from OAUTH_ALLOWED_UIDS; the default list is in the same file.",
+      "note": "Read from OAUTH_ALLOWED_UIDS and OAUTH_ALLOWED_EMAILS; unset means deny all.",
       "usage_30d": "not measured (no tool_call rows exist for this path)"
     },
     {

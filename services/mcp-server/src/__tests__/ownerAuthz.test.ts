@@ -56,7 +56,7 @@ describe("isKeyProvisioner", () => {
   // literal cap does. A wildcard key carrying the real tenant uid is still DENIED.
   it("ignores uid entirely — a tenant-uid wildcard key cannot provision (prod no-op fixed)", () => {
     expect(isKeyProvisioner(authWith({
-      userId: "7viFKVtl5lgzguhFoZlnYYrqeDG2", // the owner's allowlisted tenant uid
+      userId: "uid-test-owner", // the owner's allowlisted tenant uid
       capabilities: ["*"],
     }))).toBe(false);
   });

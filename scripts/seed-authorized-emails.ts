@@ -18,8 +18,11 @@ initializeApp({
 const db = getFirestore()
 
 async function seedAuthorizedEmails() {
-  const email = 'christian@rezzed.ai'
-  const dataUid = '7viFKVtl5lgzguhFoZlnYYrqeDG2' // Canonical UID from tenant-resolver
+  const [email, dataUid] = process.argv.slice(2)
+  if (!email || !dataUid) {
+    console.error('usage: seed-authorized-emails.ts <email> <dataUid>')
+    process.exit(1)
+  }
 
   const ref = db.doc(`authorizedEmails/${email}`)
 
