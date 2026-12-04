@@ -5,7 +5,11 @@
 import { initializeApp, applicationDefault } from "firebase-admin/app";
 import { getFirestore, FieldPath } from "firebase-admin/firestore";
 
-const TENANT = "7viFKVtl5lgzguhFoZlnYYrqeDG2";
+const TENANT = process.env.CACHEBASH_TENANT_UID ?? "";
+if (!TENANT) {
+  console.error("ERROR: set CACHEBASH_TENANT_UID to the tenant's Firestore userId");
+  process.exit(1);
+}
 const PAGE_SIZE = 1000;
 const nowMs = Date.now();
 

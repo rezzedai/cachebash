@@ -22,14 +22,13 @@ import { getAuth, DecodedIdToken } from "firebase-admin/auth";
  *   - their uid is explicitly allowlisted (stable, provider-independent), OR
  *   - their email is allowlisted AND email_verified === true (GitHub tokens
  *     can carry unverified emails — those are rejected).
- * Configurable via OAUTH_ALLOWED_EMAILS / OAUTH_ALLOWED_UIDS (comma-separated)
- * so the list is maintainable without a code change.
+ * The lists come only from OAUTH_ALLOWED_EMAILS / OAUTH_ALLOWED_UIDS
+ * (comma-separated). There are no built-in defaults. When both are empty or
+ * unset, isAllowedPrincipal denies every principal (fail closed) and the
+ * callback answers 403.
  */
-const DEFAULT_ALLOWED_EMAILS = ["christianbourlier@gmail.com", "christian@rezzed.ai"];
-const DEFAULT_ALLOWED_UIDS = ["7viFKVtl5lgzguhFoZlnYYrqeDG2"]; // christian@rezzed.ai
-
-function parseListEnv(value: string | undefined, fallback: string[], lowercase: boolean): string[] {
-  if (!value || !value.trim()) return fallback;
+function parseListEnv(value: string | undefined, lowercase: boolean): string[] {
+  if (!value || !value.trim()) return [];
   return value
     .split(",")
     .map((s) => (lowercase ? s.trim().toLowerCase() : s.trim()))
@@ -37,14 +36,20 @@ function parseListEnv(value: string | undefined, fallback: string[], lowercase: 
 }
 
 export function getAllowedEmails(): string[] {
-  return parseListEnv(process.env.OAUTH_ALLOWED_EMAILS, DEFAULT_ALLOWED_EMAILS, true);
+  return parseListEnv(process.env.OAUTH_ALLOWED_EMAILS, true);
 }
 
 export function getAllowedUids(): string[] {
-  return parseListEnv(process.env.OAUTH_ALLOWED_UIDS, DEFAULT_ALLOWED_UIDS, false);
+  return parseListEnv(process.env.OAUTH_ALLOWED_UIDS, false);
+}
+
+/** True when at least one of the two env lists has an entry. */
+export function isAllowlistConfigured(): boolean {
+  return getAllowedEmails().length > 0 || getAllowedUids().length > 0;
 }
 
 export function isAllowedPrincipal(p: { uid: string; email?: string; email_verified?: boolean }): boolean {
+  if (!isAllowlistConfigured()) return false;
   if (getAllowedUids().includes(p.uid)) return true;
   if (p.email && p.email_verified === true && getAllowedEmails().includes(p.email.toLowerCase())) return true;
   return false;
@@ -73,6 +78,16 @@ export async function handleOAuthCallback(req: http.IncomingMessage, res: http.S
   }
   if (!idToken) {
     return sendHtml(res, 400, errorPage("Missing authentication token"));
+  }
+
+  // Fail closed: with no allowlist configured nobody can sign in.
+  if (!isAllowlistConfigured()) {
+    const missing = [
+      ...(getAllowedUids().length === 0 ? ["OAUTH_ALLOWED_UIDS"] : []),
+      ...(getAllowedEmails().length === 0 ? ["OAUTH_ALLOWED_EMAILS"] : []),
+    ].join(", ");
+    console.error(`[OAuth] Sign-in allowlist not configured: ${missing} unset or empty`);
+    return sendHtml(res, 403, errorPage("The sign-in allowlist is not configured."));
   }
 
   // Verify Firebase ID token

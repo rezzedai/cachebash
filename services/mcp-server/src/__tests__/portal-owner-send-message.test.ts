@@ -151,8 +151,8 @@ jest.mock("../middleware/circuitBreaker.js", () => ({
 
 function ownerAuth(): AuthContext {
   return {
-    userId: "7viFKVtl5lgzguhFoZlnYYrqeDG2",
-    apiKeyHash: "firebase:7viFKVtl5lgzguhFoZlnYYrqeDG2",
+    userId: "uid-test-owner",
+    apiKeyHash: "firebase:uid-test-owner",
     encryptionKey: Buffer.from("abc"),
     keyProgramId: "owner" as any,
     capabilities: ALL_MAPPED_CAPABILITIES,
@@ -173,7 +173,7 @@ function mobileAuth(): AuthContext {
 
 function apiKeyAuth(): AuthContext {
   return {
-    userId: "7viFKVtl5lgzguhFoZlnYYrqeDG2",
+    userId: "uid-test-owner",
     apiKeyHash: "cb_abc123",
     encryptionKey: Buffer.from("abc"),
     keyProgramId: "owner" as any,
@@ -219,8 +219,8 @@ describe("portal owner send-message — handler level", () => {
     );
 
     const basherAuth: AuthContext = {
-      userId: "7viFKVtl5lgzguhFoZlnYYrqeDG2",
-      apiKeyHash: "firebase:7viFKVtl5lgzguhFoZlnYYrqeDG2",
+      userId: "uid-test-owner",
+      apiKeyHash: "firebase:uid-test-owner",
       encryptionKey: Buffer.from("abc"),
       keyProgramId: "basher" as any,
       capabilities: ALL_MAPPED_CAPABILITIES,

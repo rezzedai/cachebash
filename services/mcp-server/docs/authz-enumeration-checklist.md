@@ -1140,7 +1140,7 @@ Columns 1 and 2 come from code. Column 3 is ISO's 30-day audit-ledger measuremen
 - NL-REST-RELAY-MOBILE: Branches the source on the mobile name before credentialPrincipal.
 - NL-SESSION-COMPLIANCE: Exempts or classifies callers for the session-boot rule. It is not an identity gate on data. PR-L (L-D11) dropped orchestrator, auditor, admin, admin-mirror, bit, builder, able, beck and legacy.
 - NL-GSP-REVIEWERS: Chooses proposal reviewers. It gates nothing.
-- NL-OAUTH-ALLOWLIST: Read from OAUTH_ALLOWED_UIDS; the default list is in the same file.
+- NL-OAUTH-ALLOWLIST: Read from OAUTH_ALLOWED_UIDS and OAUTH_ALLOWED_EMAILS; unset means deny all.
 - NL-OAUTH-BINDABLE: Programs an OAuth token may bind to.
 - NL-FIREBASE-MOBILE: A Firebase user without a program mapping authenticates as mobile.
 - NL-RELAY-ADMIN: mobile and dispatcher read any source or participant (K-D3 option 1). Replaces isAdmin at these two sites; gate.ts ADMIN_PROGRAMS is unchanged (PR-L).

@@ -49,48 +49,51 @@ describe("Owner-only principal allowlist (callback)", () => {
     }
   });
 
-  it("defaults to the owner's two emails and the rezzed.ai uid", () => {
-    expect(getAllowedEmails()).toEqual(["christianbourlier@gmail.com", "christian@rezzed.ai"]);
-    expect(getAllowedUids()).toEqual(["7viFKVtl5lgzguhFoZlnYYrqeDG2"]);
+  it("both env lists unset: lists are empty and every principal is denied", () => {
+    expect(getAllowedEmails()).toEqual([]);
+    expect(getAllowedUids()).toEqual([]);
+    expect(isAllowedPrincipal({ uid: "uid-test-owner", email: "owner@example.test", email_verified: true })).toBe(false);
+    expect(isAllowedPrincipal({ uid: "uid-test-owner" })).toBe(false);
   });
 
-  it("allows allowlisted principals with verified emails (case-insensitive)", () => {
-    expect(isAllowedPrincipal({ uid: "x", email: "christianbourlier@gmail.com", email_verified: true })).toBe(true);
-    expect(isAllowedPrincipal({ uid: "x", email: "christian@rezzed.ai", email_verified: true })).toBe(true);
-    expect(isAllowedPrincipal({ uid: "x", email: "ChristianBourlier@Gmail.com", email_verified: true })).toBe(true);
+  it("both env lists whitespace-only: every principal is denied", () => {
+    process.env.OAUTH_ALLOWED_EMAILS = "   ";
+    process.env.OAUTH_ALLOWED_UIDS = " , ";
+    expect(getAllowedEmails()).toEqual([]);
+    expect(getAllowedUids()).toEqual([]);
+    expect(isAllowedPrincipal({ uid: "uid-test-owner", email: "owner@example.test", email_verified: true })).toBe(false);
   });
 
-  it("rejects unverified emails even when allowlisted (GitHub provider risk)", () => {
-    expect(isAllowedPrincipal({ uid: "x", email: "christianbourlier@gmail.com", email_verified: false })).toBe(false);
-    expect(isAllowedPrincipal({ uid: "x", email: "christianbourlier@gmail.com" })).toBe(false);
+  it("uid env set: allows that uid regardless of email claims, denies others", () => {
+    process.env.OAUTH_ALLOWED_UIDS = "uid-test-owner";
+    expect(isAllowedPrincipal({ uid: "uid-test-owner" })).toBe(true);
+    expect(isAllowedPrincipal({ uid: "uid-test-owner", email: "other@example.test", email_verified: false })).toBe(true);
+    expect(isAllowedPrincipal({ uid: "uid-test-other" })).toBe(false);
   });
 
-  it("rejects non-allowlisted accounts", () => {
-    expect(isAllowedPrincipal({ uid: "attacker", email: "evil@example.com", email_verified: true })).toBe(false);
+  it("email env set: allows a verified email (case-insensitive), denies an unverified one", () => {
+    process.env.OAUTH_ALLOWED_EMAILS = "owner@example.test";
+    expect(isAllowedPrincipal({ uid: "x", email: "owner@example.test", email_verified: true })).toBe(true);
+    expect(isAllowedPrincipal({ uid: "x", email: "Owner@Example.Test", email_verified: true })).toBe(true);
+    expect(isAllowedPrincipal({ uid: "x", email: "owner@example.test", email_verified: false })).toBe(false);
+    expect(isAllowedPrincipal({ uid: "x", email: "owner@example.test" })).toBe(false);
+  });
+
+  it("rejects non-allowlisted accounts when a list is set", () => {
+    process.env.OAUTH_ALLOWED_EMAILS = "owner@example.test";
+    process.env.OAUTH_ALLOWED_UIDS = "uid-test-owner";
+    expect(isAllowedPrincipal({ uid: "attacker", email: "evil@example.test", email_verified: true })).toBe(false);
     expect(isAllowedPrincipal({ uid: "attacker" })).toBe(false);
     expect(isAllowedPrincipal({ uid: "attacker", email: "", email_verified: true })).toBe(false);
   });
 
-  it("accepts the known uid regardless of email claims", () => {
-    expect(isAllowedPrincipal({ uid: "7viFKVtl5lgzguhFoZlnYYrqeDG2" })).toBe(true);
-    expect(isAllowedPrincipal({ uid: "7viFKVtl5lgzguhFoZlnYYrqeDG2", email: "anything@else.com", email_verified: false })).toBe(true);
-  });
-
-  it("honors env overrides without falling back to defaults", () => {
-    process.env.OAUTH_ALLOWED_EMAILS = " Alice@Example.com , bob@example.com ";
+  it("parses comma lists with whitespace and case", () => {
+    process.env.OAUTH_ALLOWED_EMAILS = " Alice@Example.test , bob@example.test ";
     process.env.OAUTH_ALLOWED_UIDS = "uid-1, uid-2";
-    expect(getAllowedEmails()).toEqual(["alice@example.com", "bob@example.com"]);
+    expect(getAllowedEmails()).toEqual(["alice@example.test", "bob@example.test"]);
     expect(getAllowedUids()).toEqual(["uid-1", "uid-2"]);
-    // Defaults no longer apply when env is set
-    expect(isAllowedPrincipal({ uid: "x", email: "christianbourlier@gmail.com", email_verified: true })).toBe(false);
-    expect(isAllowedPrincipal({ uid: "7viFKVtl5lgzguhFoZlnYYrqeDG2" })).toBe(false);
     expect(isAllowedPrincipal({ uid: "uid-1" })).toBe(true);
-    expect(isAllowedPrincipal({ uid: "x", email: "alice@example.com", email_verified: true })).toBe(true);
-  });
-
-  it("treats whitespace-only env as unset (defaults apply)", () => {
-    process.env.OAUTH_ALLOWED_EMAILS = "   ";
-    expect(getAllowedEmails()).toEqual(["christianbourlier@gmail.com", "christian@rezzed.ai"]);
+    expect(isAllowedPrincipal({ uid: "x", email: "alice@example.test", email_verified: true })).toBe(true);
   });
 });
 
