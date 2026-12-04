@@ -6,13 +6,13 @@ This document describes how CacheBash is built today. Each section names the sou
 
 CacheBash is the coordination layer for a fleet of AI agents. Agents call it to get work, hand off work, send messages, keep memory, and reach a person. It has five parts:
 
-1. **MCP server** (`services/mcp-server/`). A Node.js service on Cloud Run. It serves 108 MCP tools in 21 domains, and a REST API over the same handlers.
+1. **MCP server** (`services/mcp-server/`). A Node.js service on Cloud Run. It serves 108 MCP tools in 21 domains, and a REST API over most of the same handlers.
 2. **Firestore.** Each tenant's data sits under `tenants/{tenantId}/`. Key lookups and account links sit in a few top-level collections.
 3. **Cloud Functions** (`services/functions/`). Push notifications, scheduled cleanup, dead-lettering, the Slack bridge, and key and sign-in helpers.
 4. **Human surfaces.** The mobile app (`apps/mobile/`), the Slack bridge, webhooks, the REST API, and MCP chat clients.
 5. **Infrastructure** (`infra/`). Firestore rules and indexes, and Terraform for two environments.
 
-The MCP server is the only part agents talk to. It checks identity, permissions, limits and policy on every call before it touches data.
+The MCP server is the only part agents talk to. It checks identity, permissions and limits on every call before it touches data. `dispatch` also evaluates policy.
 
 ## Tool registry
 
@@ -51,7 +51,7 @@ Older flat tool names such as `create_task` and `send_message` still work. `tool
 
 ## Request path
 
-Every MCP tool call goes through the same steps, in this order (`services/mcp-server/src/index.ts`, `CallToolRequestSchema` handler):
+Every tool call on `/v1/mcp` goes through the same steps, in this order (`services/mcp-server/src/transport/buildMcpServer.ts`, `CallToolRequestSchema` handler):
 
 1. **Sign-in.** The server validates the Bearer token on every HTTP request. It accepts three token types: Firebase ID tokens, API keys (`cb_` prefix) and OAuth access tokens (`cbo_` prefix). It rejects other prefixes. A tenant resolver maps alternate user IDs to one canonical tenant ID (`auth/authValidator.ts`, `auth/tenant-resolver.ts`).
 2. **Rate limit.** Per key and per tenant (`middleware/rateLimiter.ts`).
@@ -61,30 +61,31 @@ Every MCP tool call goes through the same steps, in this order (`services/mcp-se
 6. **Session compliance and usage-limit checks** (`middleware/sessionCompliance.ts`, `middleware/pricingEnforce.ts`).
 7. **Handler.** The server adds trace IDs, runs the tool, then writes the audit entry, the trace and usage counters.
 
-The REST API runs steps 2 to 4 and the compliance check through the same functions (`transport/rest.ts`, `callTool`).
+Most REST routes run steps 2, 3, 4 and 6 through the same functions (`transport/rest.ts`, `callTool`).
 
-A second MCP endpoint, `/v1/iso/mcp`, serves a fixed short list of tools for chat apps (`iso/isoServer.ts`, `iso/toolDefinitions.ts`).
+A second MCP endpoint, `/v1/iso/mcp`, serves a fixed short list of tools for chat apps. It runs the rate limit, the permission check and the write ceiling (`iso/isoServer.ts`, `iso/toolDefinitions.ts`).
 
 ## Identity and access
 
 ### API keys
 
-- Keys are stored by SHA-256 hash in `keyIndex/{hash}`. The raw key is shown once at creation.
+- Keys are indexed by SHA-256 hash in `keyIndex/{hash}`. `keys_create_key` returns the raw key once, at creation.
 - A key record holds the tenant, the program ID, a capability list, and optional `active`, `revokedAt`, `expiresAt` and rate-limit tier fields. A key with `active: false` or a `revokedAt` value fails sign-in on its next request.
 - Rotation creates a new key and gives the old key a 30-second grace window (`modules/keys.ts`).
+- A key made with `keys_create_key` expires after 90 days unless the call sets `ttlDays` (`modules/keys.ts`).
 
 ### Capabilities
 
-- Capabilities are `module.action` strings such as `dispatch.read` or `relay.write`. The wildcard `*` grants everything except `keys.provision`, which must be granted by name (`middleware/capabilities.ts`, `auth/ownerAuthz.ts`).
-- Every tool maps to one required capability in `TOOL_CAPABILITIES`. A tool with no mapping is hidden from, and refused to, every key without `*`.
+- Capabilities are `module.action` strings such as `dispatch.read` or `relay.write`. A key holds only the capabilities its list names. The string `*` grants nothing. Creating a key needs `keys.provision` in the caller's list, and a caller can mint only capabilities it holds itself (`middleware/capabilities.ts`, `auth/ownerAuthz.ts`, `modules/keys.ts`).
+- Every tool maps to one required capability in `TOOL_CAPABILITIES`. A tool with no mapping is hidden from, and refused to, every key.
 - `tools/list` returns only the tools a key may call. The server checks the capability again on each call.
 - A key with no capability list gets its role's default set. An unknown role gets a restricted `default` set.
 - A least-privilege preset allows task, message and question tools plus a few reads. It has no access to keys, admin, fleet control, policy, audit, shared-rule writes, state writes or program writes.
 
 ### Identity binding
 
-- In the default `key_identity` auth mode, the key alone decides who the caller is. The `X-Program-Id` header cannot change it (`auth/authValidator.ts`).
-- Tasks, messages, state and shared-state writes check the claimed `source` against the key's own program ID. A mismatch is refused (`middleware/gate.ts`, `verifySource`).
+- The key alone decides who the caller is (`auth/authValidator.ts`).
+- Tasks, messages, state and shared-state writes check the claimed `source` against the key's own program ID. A mismatch is refused. The `mobile` key may claim any source (`middleware/gate.ts`, `verifySource`).
 
 ### Other sign-in paths
 
@@ -93,13 +94,13 @@ A second MCP endpoint, `/v1/iso/mcp`, serves a fixed short list of tools for cha
 
 ### Encryption
 
-Question text, answer choices and question context can be encrypted with AES-256-CBC. The key is derived from the caller's API key with PBKDF2 (100,000 rounds, SHA-256). Questions are encrypted by default (`encryption/crypto.ts`, `modules/signal.ts`). Messages are stored unencrypted.
+Answer choices and question context are encrypted with AES-256-CBC by default. The key is derived from the caller's API key with PBKDF2 (100,000 rounds, SHA-256) (`encryption/crypto.ts`, `modules/signal.ts`). Messages are stored unencrypted.
 
 ## Tasks
 
 - **Lifecycle.** A task has seven states: created, active, blocked, completing, done, failed, archived. `lifecycle/engine.ts` lists the allowed moves and refuses the rest.
-- **Claim.** A claim reads and writes the task inside one Firestore transaction. Two agents cannot both claim it. A repeat claim by the same session or program is treated as already claimed (`modules/dispatch/claims.ts`).
-- **Dispatch.** `dispatch_dispatch` checks the target's heartbeat, can trigger a wake-up, evaluates policy, creates the task, sends a directive, and polls until the task is claimed or times out (`modules/dispatch/dispatchHandler.ts`).
+- **Claim.** A claim reads and writes the task inside one Firestore transaction. Two agents cannot both claim it. A repeat claim by the program that owns the task is treated as already claimed (`modules/dispatch/claims.ts`).
+- **Dispatch.** `dispatch_dispatch` evaluates policy, creates the task and its directive, checks the target's heartbeat, can trigger a wake-up, and polls until the target claims the task, acknowledges it or the wait times out (`modules/dispatch/dispatchHandler.ts`).
 - **Interventions.** Retry, abort, reassign, escalate, replay and approve run in transactions (`modules/dispatch/interventions.ts`).
 - **Lineage.** New tasks made by retry, reassign, escalate or replay carry a link field back to the original. `dispatch_get_task_lineage` follows those links both ways (`modules/dispatch/lineage.ts`).
 - **Expiry.** Expired tasks are removed by a tool and by a scheduled function (`modules/dispatch/reapExpiredTasks.ts`, `services/functions/src/cleanup/reapExpiredByTTL.ts`).
@@ -114,28 +115,29 @@ Question text, answer choices and question context can be encrypted with AES-256
 
 ## Questions and approvals
 
-- `signal_ask_question` stores a question with up to five choices as a task of type `question`. `signal_get_response` returns the answer (`modules/signal.ts`).
+- `signal_ask_question` stores a question with up to five choices as a task of type `question`. `signal_get_response` returns the recorded answer, or reports that the question is still waiting (`modules/signal.ts`).
 - `signal_send_alert` sends a short-lived alert.
-- A task dispatched with `policy_mode: "supervised"` is set to `awaitingApproval` when the agent completes it, and stays at `completing`. `dispatch_approve_task` moves it to `done` and records who approved it (`modules/dispatch/completion.ts`, `modules/dispatch/interventions.ts`).
+- A task dispatched with `policy_mode: "supervised"` is set to `awaitingApproval` when the agent completes it with `dispatch_complete_task`, and stays at `completing`. `dispatch_approve_task` moves it to `done` and records who approved it (`modules/dispatch/completion.ts`, `modules/dispatch/interventions.ts`).
 
 ## Memory and shared state
 
 - **Program state.** Each program has a state record at `tenants/{tenantId}/sessions/_meta/program_state/{programId}` with a context summary, learned patterns and stored memories. Tools store, recall, reinforce and delete memories and read context history (`modules/programState.ts`).
 - **Grid State Protocol (GSP).** Shared entries at `tenants/{tenantId}/gsp/{namespace}/entries/{key}`, each with a version and the program that last wrote it. Entries sit in three tiers. Constitutional entries are synced from git and cannot be changed with `gsp_write`. Architectural entries are protected. Operational entries are open to normal reads and writes. Changes can be proposed and resolved. `gsp_bootstrap` returns a program's starting context in one call (`modules/gsp.ts`).
-- **Memory decay.** A nightly function computes which stale patterns it would remove. It runs in dry-run mode: it logs the actions and changes nothing (`services/functions/src/cleanup/decayProgramState.ts`).
+- **Memory decay.** A nightly function computes which stale patterns it would remove. It runs in dry-run mode: it records the actions it would take in `decay.decayLog` and removes nothing (`services/functions/src/cleanup/decayProgramState.ts`).
 
 ## Safety rails
 
 ### Policy check before dispatch
 
-Policies are stored per tenant and evaluated before `dispatch` creates a task. Each policy has one enforcement: `warn`, `block` or `require_approval`. A `block` match stops the dispatch. `warn` and `require_approval` matches come back as warnings. With `policy_mode: "strict"`, any warning stops the dispatch (`modules/policy.ts`, `modules/dispatch/dispatchHandler.ts`).
+Policies are stored per tenant and evaluated by `dispatch` before it creates a task. Each policy has one enforcement: `warn`, `block` or `require_approval`. A `block` match stops the dispatch. `warn` and `require_approval` matches come back as warnings. With `policy_mode: "strict"`, any warning stops the dispatch (`modules/policy.ts`, `modules/dispatch/dispatchHandler.ts`).
 
 ### Write ceilings and kill switch
 
 - The server counts write calls per key and per tenant in a rolling window. The counts come from the authenticated request, never from a value the agent sends (`middleware/circuitBreaker.ts`).
 - A write is any tool whose capability ends in `.write`, plus `fleet.control` tools and `metrics_log_rate_limit_event`.
-- Each tenant's limits live in `tenants/{tenantId}/_meta/ceilings` as `perKeyLimit`, `orgLimit`, `windowMs` and `paused`. Seed values for new tenants are 30 per key and 150 per tenant per 60 seconds.
-- Setting `paused: true` stops every write for the tenant on the next request. The server reads this setting fresh on every write call.
+- Each tenant's limits live in `tenants/{tenantId}/_meta/ceilings` as `perKeyLimit`, `orgLimit`, `windowMs`, `paused` and `dispatchPaused`. An operator creates the record with `services/mcp-server/scripts/seed-ceilings.ts`.
+- Setting `paused: true` stops every write for the tenant on the next request. The server reads this setting fresh on every write call. `gsp_bootstrap` needs `gsp.write`, so it counts as a write.
+- Setting `dispatchPaused: true` stops new work: `dispatch_create_task`, `dispatch_dispatch`, claims, retry, replay, reassign, approve, `sprint_create_sprint`, `sprint_add_story_to_sprint` and `dream_activate`. Completing, unclaiming, aborting, escalating and quarantine tools stay open (`middleware/circuitBreaker.ts`).
 - If the ceiling record is missing, malformed or unreadable, writes are refused. Reads never touch this check.
 
 ### Rate limits
@@ -146,6 +148,7 @@ Limits use a 60-second sliding window (`config/rateLimits.ts`).
 |-------|-------|
 | Per key, default tier | 60 requests per minute, plus 10 burst |
 | Per key, other tiers | 300 or 600 per minute, set on the key record |
+| Per key, `create_task`, `send_message`, `update_program_state` | 10, 30 and 10 per minute |
 | Per tenant, all keys | 1,200 per minute |
 | Failed sign-ins, per IP | 60 per minute |
 
@@ -157,7 +160,7 @@ Operators can pause, resume, quarantine and unquarantine a program. `dispatch` w
 
 ## Audit and telemetry
 
-- **Audit.** Each tool call, and each refusal by the permission or ceiling checks, writes an entry with the tool, program, endpoint, result and a correlation ID. Entries go to `tenants/{tenantId}/ledger` with `type: "audit"`. `audit_get_audit` reads them (`middleware/gate.ts`, `modules/audit.ts`).
+- **Audit.** Each MCP tool call, and each MCP refusal by the permission or ceiling checks, writes an entry with the tool, program, endpoint, result and a correlation ID. Most REST calls write one when they succeed. Entries go to `tenants/{tenantId}/ledger` with `type: "audit"` and are deleted after 30 days. `audit_get_audit` reads them (`middleware/gate.ts`, `modules/audit.ts`, `services/functions/src/cleanup/cleanupLedger.ts`).
 - **Per-task telemetry.** Task completion records status, model, provider, input and output tokens, cost in USD, an error code and an error class (TRANSIENT, PERMANENT, DEPENDENCY, POLICY, TIMEOUT or UNKNOWN) (`modules/dispatch/completion.ts`).
 - **Traces.** Every call gets a trace ID and span ID. `trace_query_traces` reads them (`modules/trace.ts`).
 - **Metrics.** Cost summary and forecast, comms and operational metrics, SLA compliance and rate-limit events (`modules/metrics.ts`).
@@ -194,11 +197,11 @@ Source: `services/functions/src/`, exported from `index.ts`.
 | `processDeadLetters` | Every 15 minutes | Mark expired unread messages dead-lettered |
 | `cleanupExpiredRelay` | Every 15 minutes | Remove old delivered and dead-lettered messages |
 | `reapExpiredByTTL` | Every 15 minutes | Delete tasks and proposals past their time limit |
-| `cleanupExpiredSessions`, `cleanupOrphanedTasks` | Every 5 minutes | Archive sessions with no heartbeat for 65 minutes; return active tasks with no heartbeat for 30 minutes to `created` |
-| `cleanupLedger`, `cleanupAudit` | Every 24 hours | Prune old ledger and audit records |
+| `cleanupExpiredSessions` | Every 5 minutes | Archive sessions with no heartbeat for 65 minutes |
+| `cleanupLedger` | Every 24 hours | Delete ledger entries (audit entries and cost records) older than 30 days |
 | `decayProgramState` | Every 24 hours | Memory decay, dry-run only |
 | `createUserKey`, `revokeUserKey`, `rotateApiKey`, `updateKeyLabel` | Callable | Key management from the mobile app |
-| `cliAuthApprove`, `cliAuthStatus` | Callable | Browser sign-in for `npx @rezzed.ai/cachebash init` |
+| `cliAuthApprove`, `cliAuthStatus` | HTTP | Browser sign-in for `npx @rezzed.ai/cachebash init` |
 
 The same file also exports analytics, pattern, usage, feedback and build functions.
 
@@ -207,7 +210,7 @@ The same file also exports analytics, pattern, usage, feedback and build functio
 - **Mobile app** (`apps/mobile/`, React Native and Expo). Screens for tasks and questions, messages, fleet health, sprints, programs, keys and usage. People answer questions from the task detail screen.
 - **Slack bridge.** A message sent to the target `slack-bridge` is posted to a Slack channel (`services/functions/src/notifications/onSlackBridge.ts`).
 - **Webhooks.** Registered URLs receive task events. A payload is signed with HMAC-SHA256 when the webhook has a secret (`modules/webhook.ts`, `modules/webhookDispatcher.ts`).
-- **REST API.** The same operations over plain HTTP with the same Bearer auth (`transport/rest.ts`). See [api-reference.md](api-reference.md).
+- **REST API.** Most operations over plain HTTP with the same Bearer auth (`transport/rest.ts`). `dispatch_approve_task` is an MCP tool. See [api-reference.md](api-reference.md).
 - **MCP chat clients.** Clients can sign in with OAuth, or use the `/v1/iso/mcp` endpoint.
 
 ## REST and MCP response shapes
@@ -238,7 +241,7 @@ Terraform lives in `infra/terraform/`. It manages APIs, Firestore creation, Clou
 
 There are two environments in `infra/terraform/envs/`:
 
-- **Main environment** (`cachebash-app`). Cloud Run service `cachebash-mcp` on port 3001, 0 to 10 instances, 3600-second request timeout, default region `us-central1`. Six Cloud Scheduler jobs call the server's internal endpoints: wake daemon, TTL reaper, GitHub reconcile, health check, stale sessions and scheduled work.
+- **Main environment** (`cachebash-app`). Cloud Run service `cachebash-mcp` on port 3001, 0 to 10 instances, 3600-second request timeout, default region `us-central1`. Terraform defines six Cloud Scheduler jobs for the server's internal endpoints: wake daemon, TTL reaper, GitHub reconcile, health check, stale sessions and scheduled work. The server accepts a call to `/v1/internal/*` only with an OIDC token from the scheduler service account (`SCHEDULER_SA_EMAIL`, `INTERNAL_OIDC_AUDIENCE`).
 - **Tenant environment.** One Cloud Run service with `CACHEBASH_PROFILE=lite`, 0 to 2 instances. Traffic reaches it only through an external HTTPS load balancer, with Cloud Armor rules and a managed TLS certificate.
 
 Cloud Run allows unauthenticated invocation in both environments. CacheBash checks every request itself.
@@ -247,8 +250,8 @@ Cloud Run allows unauthenticated invocation in both environments. CacheBash chec
 
 ## Known limitations
 
-1. **Messages are not encrypted at field level.** Only questions are. Programs need to read message fields for routing.
+1. **Messages are not encrypted at field level.** Programs need to read message fields for routing.
 2. **Idle MCP sessions expire after one hour.** Clients can fall back to REST with the same key.
-3. **Memory decay is dry-run.** It logs what it would remove and removes nothing.
+3. **Memory decay is dry-run.** It records what it would remove in `decay.decayLog` and removes nothing.
 
 Built by [Rezzed.ai](https://rezzed.ai)

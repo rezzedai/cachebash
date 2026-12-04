@@ -8,7 +8,7 @@ Step-by-step guide to deploying CacheBash to Google Cloud Platform and Firebase.
 2. **Firebase Project** (can use same GCP project)
 3. **gcloud CLI** installed and authenticated
 4. **Firebase CLI** installed (`npm install -g firebase-tools`)
-5. **Node.js 18+** and npm
+5. **Node.js 22** and npm
 6. **Expo and EAS CLI** (optional, for mobile app builds)
 
 ## Project Setup
@@ -102,10 +102,10 @@ would refuse it. `DEPLOY_DRY_RUN=1` prints the directory and command without dep
 > variable on a running service use `gcloud run services update --update-env-vars`.
 > Set secrets through Secret Manager.
 
-The scaling/IAM/env envelope (`--min-instances`, `--max-instances`, `--concurrency`,
-`--cpu`, `--memory`, `--timeout`, `--allow-unauthenticated`, and the env map) is owned
-by Terraform, not by the deploy command --- see `infra/terraform/README.md`:
-"Terraform manages the envelope (scaling, IAM, env vars), CI manages the code."
+The scaling and IAM envelope (`--min-instances`, `--max-instances`, `--concurrency`,
+`--timeout`, `--allow-unauthenticated`) is owned
+by Terraform, not by the deploy command --- see `infra/terraform/README.md`.
+Environment variables are set with `gcloud run services update --update-env-vars`.
 A bare `gcloud run deploy --source .` inherits the existing revision template, so the
 envelope survives untouched. Passing those flags by hand is at best a no-op and at
 worst a silent reset.
@@ -178,7 +178,8 @@ Once deployed, create API keys for your programs using the MCP server's `create_
 # First, create a bootstrap key manually in Firestore Console
 # Collection: keyIndex
 # Document ID: <sha256 hash of your bootstrap key>
-# Fields: { userId: "YOUR_UID", programId: "iso", active: true, createdAt: <timestamp> }
+# Fields: { userId: "YOUR_UID", programId: "iso", active: true, createdAt: <timestamp>,
+#           capabilities: ["keys.provision", ...every capability you will mint] }
 
 # Then use the bootstrap key to create program keys
 curl -X POST https://api.cachebash.dev/v1/keys \
@@ -186,7 +187,8 @@ curl -X POST https://api.cachebash.dev/v1/keys \
   -H "Content-Type: application/json" \
   -d '{
     "programId": "basher",
-    "label": "BASHER production key"
+    "label": "BASHER production key",
+    "capabilities": ["dispatch.read", "dispatch.write", "relay.read", "relay.write"]
   }'
 
 # Response: { "success": true, "data": { "key": "cb_<64 hex characters>", "keyHash": "..." } }
@@ -302,11 +304,23 @@ gcloud run services describe cachebash-mcp --region us-central1
 
 | Variable | Required | Description | Default |
 |----------|----------|-------------|---------|
-| `GOOGLE_CLOUD_PROJECT` | Yes | GCP project ID | — |
-| `FIREBASE_PROJECT_ID` | Yes | Firebase project ID (usually same as GCP) | — |
+| `FIREBASE_PROJECT_ID` | Yes | Firebase project ID (usually same as GCP) | `cachebash-app` |
 | `PORT` | No | HTTP server port | 3001 |
 | `CACHEBASH_PROFILE` | No | `full` serves every tool domain. `lite` serves the smaller tenant tool set | `full` |
-| `AUTH_MODE` | No | `key_identity` makes the API key alone decide the caller's identity | `key_identity` |
+| `SCHEDULER_SA_EMAIL` | No | Service account whose OIDC token may call `/v1/internal/*` | `cachebash-scheduler@<GCP_PROJECT_ID>.iam.gserviceaccount.com` |
+| `GCP_PROJECT_ID` | No | Project used to build the default scheduler service account | `cachebash-app` |
+| `INTERNAL_OIDC_AUDIENCE` | No | Audience the OIDC token must carry. Falls back to `CLOUD_RUN_URL` | — |
+| `CLOUD_RUN_URL` | No | The service's own URL | — |
+| `OAUTH_ISSUER` | No | Issuer URL in OAuth metadata | request host |
+| `OAUTH_ALLOWED_EMAILS`, `OAUTH_ALLOWED_UIDS` | No | Comma-separated lists of who may complete OAuth consent | built-in lists |
+| `OWNER_PROGRAM_ID`, `ENROLLMENT_PROGRAM_ID` | No | Program IDs for the owner and enrollment roles | `owner`, `tenant` |
+| `ADMIN_USER_ID` | No | Tenant ID that receives GitHub webhook events | — |
+| `GITHUB_TOKEN`, `GITHUB_REPO_OWNER`, `GITHUB_REPO_NAME`, `GITHUB_PROJECT_ID`, `GITHUB_REPO`, `GITHUB_WEBHOOK_SECRET`, `GITHUB_FEEDBACK_PAT` | No | GitHub issue sync, webhook and feedback | `GITHUB_REPO`: `owner/repo` |
+| `DISPATCHER_WEBHOOK_URL`, `DISPATCHER_WEBHOOK_SECRET` | No | Dispatcher notification webhook and its secret | — |
+| `DISPATCH_CALLER_BOUNDARY_TIMEOUT_MS`, `DISPATCH_RESPONSE_RESERVE_MS` | No | Time budget for `dispatch` | built-in values |
+| `WAKE_HOST_URL` | No | Host listener the wake daemon calls | `http://localhost:7777` |
+| `LITE_URL` | Enrollment only | URL of the lite deployment | — |
+| `HOME_GRID_MCP`, `REZZED_AGENT_KEY`, `CACHEBASH_TENANT_ID` | No | Used by `request_help` on a lite deployment | `HOME_GRID_MCP`: `https://api.cachebash.dev/v1/mcp`; tenant: `tenant` |
 
 ## Troubleshooting
 
@@ -382,6 +396,6 @@ gcloud run services update-traffic cachebash-mcp \
 - [ ] Cloud Run service account has minimal permissions
 - [ ] Rate limiting enabled and tested
 - [ ] Audit logging enabled (`modules/audit.ts`)
-- [ ] Question encryption verified (server-side AES-256, key derived from the caller's API key)
+- [ ] Answer-choice and context encryption verified (server-side AES-256-CBC, key derived from the caller's API key)
 
 Built by [Rezzed.ai](https://rezzed.ai)

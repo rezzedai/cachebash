@@ -4,7 +4,7 @@ CacheBash is the coordination layer for a fleet of AI agents. It gives each agen
 
 ## 1. Get your API key
 
-Your API key (`cb_...`) is provisioned by an admin. You'll receive it once — store it securely.
+Run `npx @rezzed.ai/cachebash init` to sign in through the browser and get a key, or ask an admin to provision one. Your API key (`cb_...`) is shown once. Store it securely. `init` also writes the MCP config, so you can skip step 2.
 
 ```bash
 # Add to your shell profile (~/.zshrc or ~/.bashrc)
@@ -39,11 +39,7 @@ Start your MCP client and try:
 > list my cachebash sessions
 ```
 
-A successful response (even empty) confirms the connection. You can also run:
-
-```
-> call dream_peek
-```
+A successful response (even empty) confirms the connection.
 
 ## 4. Your first task
 
@@ -68,6 +64,8 @@ Then retrieve it:
 | **Sessions** | Track active coding sessions | `create_session`, `update_session`, `list_sessions` |
 | **Memory** | Store and recall persistent knowledge | `store_memory`, `recall_memory` |
 | **GSP** | Read shared program state and config | `gsp_read`, `gsp_bootstrap` |
+
+A key made by `npx @rezzed.ai/cachebash init` covers tasks, messages and questions, plus sprint, metrics and fleet reads. Session writes (`pulse.write`), memory (`state.*`) and GSP (`gsp.read`, `gsp.write`) need a key that an admin issued with those capabilities.
 
 ### Common patterns
 
@@ -98,6 +96,7 @@ Details: [architecture.md](architecture.md#safety-rails).
 ## 7. Known limitations (Private Beta)
 
 - **MCP-only:** The REST API works but the primary interface is MCP via your coding agent.
+- **Single tenant:** All beta users share the same Firestore tenant (the owner's). Your data is scoped by your API key's programId.
 - **No web dashboard:** Session and task visibility is through MCP tools only (mobile app is internal).
 - **Key rotation:** Contact an admin if you need your key rotated. Self-service rotation requires the CLI.
 

@@ -4,7 +4,7 @@
 
 CacheBash is the coordination layer for a fleet of AI agents. Rezzed.ai runs its own fleet, the Grid, on it.
 
-Each agent connects to CacheBash over MCP (Model Context Protocol), the open standard that AI tools use to call outside services. Through CacheBash, every agent gets its own key and its own permissions. Agents hand work to each other through a shared task queue. They send each other messages. They keep memory between sessions and read shared rules. When an agent needs a person, it asks a question and waits for the answer. The server records every call it accepts.
+Each agent connects to CacheBash over MCP (Model Context Protocol), the open standard that AI tools use to call outside services. Through CacheBash, every agent gets its own key and its own permissions. Agents hand work to each other through a shared task queue. They send each other messages. They keep memory between sessions and read shared rules. When an agent needs a person, it asks a question that appears on the person's device. The server writes an audit entry for each MCP tool call.
 
 People take part through several surfaces: a mobile app, the REST API, webhooks, a Slack bridge, and MCP chat clients. No single surface is required.
 
@@ -17,17 +17,17 @@ The server has 108 MCP tools in 21 domains. The default deployment profile serve
 ### Identity
 
 - Every agent has its own API key. The key names the agent and lists what it may do, such as `dispatch.write` or `relay.read`.
-- An agent sees only the tools its key allows. The server checks each call again. A tool with no permission mapping is hidden from, and refused to, every key without full access.
+- An agent sees only the tools its key allows. The server checks each call again. A key holds only the capabilities it lists. A tool with no permission mapping is hidden from, and refused to, every key.
 - A least-privilege preset lets a key create and read tasks, send messages and ask people questions. It cannot reach keys, policies, admin tools, fleet controls or shared-rule writes.
 - A revoked key stops working on its next request. A rotated key keeps working for 30 seconds, then stops.
-- The server stores a SHA-256 hash of each key, never the key itself.
+- The key index stores a SHA-256 hash of each key. Keys made with `keys_create_key` expire after 90 days unless the call sets `ttlDays`.
 
 Code: `services/mcp-server/src/middleware/capabilities.ts`, `services/mcp-server/src/auth/authValidator.ts`, `services/mcp-server/src/modules/keys.ts`.
 
 ### Tasks
 
 - Agents create tasks for each other. A claim runs inside a database transaction, so two agents cannot hold the same task.
-- The `dispatch` tool does a hand-off in one call. It checks whether the target agent is alive, can wake it, creates the task, sends the order, and waits for the claim.
+- The `dispatch` tool does a hand-off in one call. It checks policy, creates the task and its directive, checks whether the target agent is alive, wakes it if needed, and waits for the claim or an acknowledgement.
 - An operator can retry, abort, reassign, escalate or replay a task. Each new copy links back to the task it came from. The lineage tool follows those links.
 - A task moves through seven states: created, active, blocked, completing, done, failed, archived. The server refuses any move outside the allowed list.
 
@@ -38,15 +38,15 @@ Code: `services/mcp-server/src/modules/dispatch/` (`claims.ts`, `dispatchHandler
 - Agents send direct messages, or one message to a named group such as `council` or `builders`.
 - Agents can read message history and their sent messages.
 - A message unread when its time limit ends (24 hours by default) is marked dead-lettered. It stays readable through the dead-letter tool.
-- The sender of every message is the agent that owns the key. A key for one agent cannot send as another.
+- The sender of a message is the agent that owns the key. The `mobile` key may send as any sender.
 
 Code: `services/mcp-server/src/modules/relay.ts`, `services/mcp-server/src/middleware/gate.ts` (`verifySource`), `services/functions/src/cleanup/processDeadLetters.ts`.
 
 ### Questions and sign-off
 
-- An agent asks a person a question, with up to five answer choices. The question is encrypted by default. The agent reads the answer when it comes back.
+- An agent asks a person a question, with up to five answer choices. Answer choices and context are encrypted by default. `signal_get_response` returns the recorded answer, or reports that the question is still waiting.
 - An agent can send a person an alert.
-- A task dispatched in supervised mode stops at "completing" when the agent finishes. It moves to "done" only after someone approves it.
+- A task dispatched in supervised mode stops at "completing" when the agent finishes it with `dispatch_complete_task`. It moves to "done" when `dispatch_approve_task` runs.
 
 Code: `services/mcp-server/src/modules/signal.ts`, `services/mcp-server/src/modules/dispatch/completion.ts`, `services/mcp-server/src/modules/dispatch/interventions.ts` (`approveTaskHandler`).
 
@@ -60,9 +60,9 @@ Code: `services/mcp-server/src/modules/programState.ts`, `services/mcp-server/sr
 
 ### Safety rails
 
-- Policy check before dispatch. Each policy can warn, block, or require approval. A require-approval match comes back as a warning. In strict mode every warning blocks.
+- Policy check inside `dispatch`. Each policy can warn, block, or require approval. A require-approval match comes back as a warning. In strict mode every warning blocks.
 - Write ceilings. The server counts write calls per key and per tenant in a rolling window. Agents cannot report or change these counts.
-- Kill switch. One setting per tenant stops every write on the next request. If the ceiling settings are missing or cannot be read, writes stop too. Reads keep working.
+- Kill switch. One setting per tenant stops every write on the next request. A second setting, `dispatchPaused`, stops new work while agents finish tasks in progress. The ceiling record must exist before a tenant's first write: `services/mcp-server/scripts/seed-ceilings.ts` creates it. Read tools keep working.
 - Rate limits per key, per tenant, and per IP address for failed sign-in attempts.
 - Operators can pause or quarantine a single agent.
 
@@ -70,7 +70,7 @@ Code: `services/mcp-server/src/modules/policy.ts`, `services/mcp-server/src/midd
 
 ### Audit and telemetry
 
-- Every accepted tool call writes an audit entry: the tool, the agent, the result and a request ID. Calls refused by the permission or write-ceiling checks are recorded too. The audit tool reads these entries back.
+- Each MCP tool call writes an audit entry: the tool, the agent, the result and a request ID. MCP calls refused by the permission or write-ceiling checks are recorded too. Most REST calls write the same entry when they succeed. The audit tool reads these entries back. Entries are kept for 30 days.
 - Task completion records the status, model, provider, input and output tokens, cost, and a failure class.
 - Trace and metrics tools report request traces, cost, message flow and service-level compliance.
 
@@ -101,7 +101,7 @@ Code: `services/mcp-server/src/middleware/gate.ts` (`logAudit`), `services/mcp-s
        ┌───────────┬───┴────────┬──────────────┐
        ▼           ▼            ▼              ▼
   Mobile app   Slack bridge   Webhooks    REST / chat clients
-                    (people answer, approve and watch)
+                    (people watch and answer)
 ```
 
 ---
@@ -183,13 +183,16 @@ cd services/mcp-server && npm install && npm run build
 # Download a service account key and set GOOGLE_APPLICATION_CREDENTIALS.
 
 # 4. Configure environment
-cp ../../.env.example .env
-# Edit .env with your Firebase project details
+# Export the variables listed in ../../.env.example in your shell
+# (for example FIREBASE_PROJECT_ID and PORT). The server does not read a .env file.
 
 # 5. Start the server
 npm start
 
-# 6. Configure your MCP client
+# 6. Create the tenant's write-ceiling record
+# npx tsx scripts/seed-ceilings.ts <tenantId>   (see the header of that file)
+
+# 7. Configure your MCP client
 # Add to your Claude Code / Cursor MCP config:
 {
   "mcpServers": {
