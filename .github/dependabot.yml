@@ -30,6 +30,19 @@ updates:
   - dependency-name: '*'
     update-types:
     - version-update:semver-major
+  # /apps/mobile: Expo SDK majors move expo, expo-* and react-native together and
+  # need a hand-built PR (cachebash#533 went red on npm ci). Named here so the
+  # rule survives any later narrowing of the '*' entry above. Only /apps/mobile
+  # declares these packages. update-types does not reach security updates.
+  - dependency-name: expo
+    update-types:
+    - version-update:semver-major
+  - dependency-name: expo-*
+    update-types:
+    - version-update:semver-major
+  - dependency-name: react-native
+    update-types:
+    - version-update:semver-major
 - package-ecosystem: github-actions
   directories:
   - /
