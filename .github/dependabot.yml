@@ -8,7 +8,6 @@ updates:
   directories:
   - /
   - /apps/web
-  - /apps/mobile
   - /packages/cli
   - /packages/memory
   - /packages/types
@@ -26,6 +25,31 @@ updates:
       applies-to: security-updates
       patterns:
       - '*'
+  ignore:
+  - dependency-name: '*'
+    update-types:
+    - version-update:semver-major
+- package-ecosystem: npm
+  # /apps/mobile alone (VECTOR go on cachebash#534): an Expo-major security bump
+  # opens its own PR here, so npm-security stays green for the 7 directories above.
+  directories:
+  - /apps/mobile
+  schedule:
+    interval: weekly
+  open-pull-requests-limit: 1
+  groups:
+    npm-mobile-updates:
+      applies-to: version-updates
+      patterns:
+      - '*'
+    npm-mobile-security:
+      applies-to: security-updates
+      patterns:
+      - '*'
+      exclude-patterns:
+      - expo
+      - expo-*
+      - react-native
   ignore:
   - dependency-name: '*'
     update-types:
