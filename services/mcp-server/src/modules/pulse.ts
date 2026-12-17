@@ -12,6 +12,7 @@ import { z } from "zod";
 import { PROGRAM_REGISTRY } from "../config/programs.js";
 import { isProgramRegistered } from "./programRegistry.js";
 import { emitAnalyticsEvent } from "./analytics.js";
+import { programLiveness, PULSE_REGISTRY_SKIP } from "./liveness.js";
 import { getComplianceConfig, validateSessionId } from "../config/compliance.js";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
@@ -85,8 +86,7 @@ function sessionOwnerProgramId(sessionId: string): string {
 
 /** Principals that create, update and read any program's sessions (amendment 3 PULSE-PRIV). An empty principal is never one. */
 const PULSE_PRIV = ["mobile", "dispatcher"] as const;
-/** Session owners that get no program-registry mirror (plan 20 L-D11: `legacy` is an ordinary program). */
-const PULSE_REGISTRY_SKIP = ["mobile"] as const;
+// PULSE_REGISTRY_SKIP (session owners with no program-registry mirror; plan 20 L-D11: `legacy` is an ordinary program) lives in liveness.ts.
 const inList = (list: readonly string[], name: string): boolean => name !== "" && list.includes(name);
 
 /**
@@ -514,10 +514,11 @@ export async function getFleetHealthHandler(auth: AuthContext, rawArgs: unknown)
     const data = doc.data();
     const heartbeatTime = data.lastHeartbeat?.toDate?.() ? data.lastHeartbeat.toDate().getTime() : 0;
     const heartbeatAgeMinutes = heartbeatTime ? Math.round((now - heartbeatTime) / 60000) : null;
-    // State is self-declared and sticky; only a fresh heartbeat earns it.
-    // No heartbeat at all is NOT alive — it's unknown, bucketed with stale
-    // (a program that never wrote lastHeartbeat must not read as "working").
-    const isStale = heartbeatAgeMinutes === null || heartbeatAgeMinutes > 10;
+    // State is self-declared and sticky; only recent activity earns it. Activity is the newer of
+    // lastHeartbeat and lastSeen (modules/liveness.ts). No activity at all is NOT alive: it is
+    // unknown, bucketed with stale (a program that never wrote either must not read as "working").
+    const liveness = programLiveness(data, now);
+    const isStale = liveness.state !== "alive";
 
     const lastReportedState = data.currentState || "idle";
     const state = isStale ? "stale" : lastReportedState;
@@ -536,6 +537,9 @@ export async function getFleetHealthHandler(auth: AuthContext, rawArgs: unknown)
       lastHeartbeat: data.lastHeartbeat?.toDate?.()?.toISOString() || null,
       heartbeatAgeMinutes,
       heartbeatAgeSeconds: heartbeatTime ? Math.round((now - heartbeatTime) / 1000) : null,
+      lastSeen: data.lastSeen?.toDate?.()?.toISOString() || null,
+      lastActiveAgeMinutes: liveness.lastActiveMs === null ? null : Math.round(liveness.ageMs / 60000),
+      livenessSource: liveness.source,
       pendingMessages: pendingMsgsByTarget.get(doc.id) || 0,
       pendingTasks: pendingTasksByTarget.get(doc.id) || 0,
       contextBytes: data.contextBytes ?? null,

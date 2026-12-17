@@ -14,6 +14,7 @@ import { checkCircuitBreaker } from "../middleware/circuitBreaker.js";
 import { incrementUsage, incrementSeatUsage } from "../middleware/usage.js";
 import { logDenial, denialPrincipal } from "../auth/denialLog.js";
 import { credentialPrincipal } from "../auth/ownerAuthz.js";
+import { touchProgramLastSeen } from "../modules/liveness.js";
 import { handleMcpPost } from "./handleMcpPost.js";
 
 /** The /v1/mcp Server for one POST. `authContext` is the caller of that POST; `onRateLimit` receives its limit state. */
@@ -78,6 +79,8 @@ export function buildMcpServer(authContext: AuthContext, onRateLimit: (result: R
       logDenial({ principal: denialPrincipal(auth), tool: name, subject: null, code: "MISSING_CAPABILITY" });
       return { content: [{ type: "text", text: `Insufficient capability: ${name} requires "${capCheck.required}" but key has [${auth.capabilities.join(", ")}]` }], isError: true };
     }
+    // Liveness: an authenticated, rate-allowed, capability-allowed call proves the key's program is active.
+    touchProgramLastSeen(auth.userId, auth.keyProgramId);
 
     // WS-3: Boundary circuit breaker — server-measured mutation ceilings, fail-closed.
     // No-op (and no Firestore read) for read-only tools; only mutating calls pay this cost.
