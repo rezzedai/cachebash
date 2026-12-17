@@ -8,7 +8,7 @@ Base: `ca8600cc52cd5150a3106bec850d19789df3b601` (build: pin production Node 22 
 
 ## Result
 
-**110 handlers enumerated. 0 serve ADR-015 bundles. 10 store caller-keyed tenant data, each partitioned by tenants/{auth.userId} at gsp_read at modules/gsp.ts:165; gsp_write at modules/gsp.ts:437; gsp_diff at modules/gsp.ts:499; gsp_bootstrap at modules/gsp.ts:760; gsp_seed at modules/gsp.ts:1229; gsp_propose at modules/gsp.ts:1340, modules/gsp.ts:1378; gsp_subscribe at modules/gsp.ts:231, modules/gsp.ts:261; gsp_resolve at modules/gsp.ts:1618, modules/gsp.ts:1696; gsp_search at modules/gsp.ts:1823; state_update_program_state at modules/programState.ts:583.**
+**110 handlers enumerated. 0 serve ADR-015 bundles. 10 store caller-keyed tenant data, each partitioned by tenants/{auth.userId} at gsp_read at modules/gsp.ts:166; gsp_write at modules/gsp.ts:438; gsp_diff at modules/gsp.ts:500; gsp_bootstrap at modules/gsp.ts:761; gsp_seed at modules/gsp.ts:1231; gsp_propose at modules/gsp.ts:1342, modules/gsp.ts:1380; gsp_subscribe at modules/gsp.ts:232, modules/gsp.ts:262; gsp_resolve at modules/gsp.ts:1620, modules/gsp.ts:1698; gsp_search at modules/gsp.ts:1825; state_update_program_state at modules/programState.ts:583.**
 
 N is the count of TOOL_HANDLERS keys in the default (full) profile: 110. TOOL_DEFINITIONS has 107; the three usage_* handlers (usage_get_usage, usage_get_invoice, usage_set_budget) have handlers and no definition. request_help is lite-profile only and is enumerated as a 111th entry with profile "lite"; it is not in the 110.
 
@@ -211,7 +211,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `gsp.gspWriteHandler:args.source`
 
-- Where: `modules/gsp.ts`, handler `gspWriteHandler`, expression `args.source`, line 434 at base, 1 occurrence(s).
+- Where: `modules/gsp.ts`, handler `gspWriteHandler`, expression `args.source`, line 435 at base, 1 occurrence(s).
 - Tool: gsp_write; transports mcp, rest; effect write; decided by C-5; closes in PR-L.
 - Binding today: verifySource against credentialPrincipal (PR-K, gate.ts); only mobile may name another source.
 - Name lists: NL-VERIFYSOURCE-ADMIN.
@@ -271,7 +271,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `pulse.listSessionsHandler:args.programId`
 
-- Where: `modules/pulse.ts`, handler `listSessionsHandler`, expression `args.programId`, line 747 at base, 1 occurrence(s).
+- Where: `modules/pulse.ts`, handler `listSessionsHandler`, expression `args.programId`, line 751 at base, 1 occurrence(s).
 - Tool: pulse_list_sessions; transports mcp, rest; effect read; decided by ISO; closes in PR-L.
 - Binding today: none in handler; REST route adds requireAdmin (rest.ts:518).
 - Evidence: pulse.ts:764 filters by any program; absent lists all. The MCP and ISO transports reach it with no gate.
@@ -279,7 +279,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `pulse.getContextUtilizationHandler:args.sessionId`
 
-- Where: `modules/pulse.ts`, handler `getContextUtilizationHandler`, expression `args.sessionId`, line 845 at base, 5 occurrence(s).
+- Where: `modules/pulse.ts`, handler `getContextUtilizationHandler`, expression `args.sessionId`, line 849 at base, 5 occurrence(s).
 - Tool: pulse_get_context_utilization; transports mcp, rest; effect read; decided by ISO; closes in PR-L.
 - Binding today: none.
 - Evidence: pulse.ts:845 reads any session's contextHistory by id; absent returns all active sessions.
@@ -287,7 +287,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `pulse.pauseProgramHandler:args.programId`
 
-- Where: `modules/pulse.ts`, handler `pauseProgramHandler`, expression `args.programId`, line 951 at base, 9 occurrence(s).
+- Where: `modules/pulse.ts`, handler `pauseProgramHandler`, expression `args.programId`, line 955 at base, 9 occurrence(s).
 - Tool: pulse_pause_program; transports mcp; effect write; decided by ISO; closes in PR-L.
 - Binding today: none in handler; tool capability pulse.write.
 - Evidence: pulse.ts:958-963 sets programs/{id}.paused for any registered program. C-3 adds a separate dispatchPaused flag; this site is the per-program flag.
@@ -295,7 +295,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `pulse.resumeProgramHandler:args.programId`
 
-- Where: `modules/pulse.ts`, handler `resumeProgramHandler`, expression `args.programId`, line 1021 at base, 12 occurrence(s).
+- Where: `modules/pulse.ts`, handler `resumeProgramHandler`, expression `args.programId`, line 1025 at base, 12 occurrence(s).
 - Tool: pulse_resume_program; transports mcp; effect write; decided by ISO; closes in PR-L.
 - Binding today: none in handler; tool capability pulse.write.
 - Evidence: pulse.ts:1028-1033, same shape as pause.
@@ -413,7 +413,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `onDemandWake.wakeTarget:userId,target,callerSource`
 
-- Where: `modules/wake/onDemandWake.ts`, handler `wakeTarget`, expression `userId,target,callerSource`, line 208 at base, 1 occurrence(s).
+- Where: `modules/wake/onDemandWake.ts`, handler `wakeTarget`, expression `userId,target,callerSource`, line 194 at base, 1 occurrence(s).
 - Tool: none; transports internal; effect write; decided by ISO; closes in ISO-assign.
 - Binding today: none in function; callers: relay.ts:303, dispatch, index.ts:625.
 - Evidence: wakeTarget takes a tenant userId, a target and a callerSource label and has no principal parameter. Callers pass a validated target (ADDRESSED) or a service-account request (index.ts:613).
@@ -437,7 +437,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route GET /v1/messages:query.sessionId`
 
-- Where: `transport/rest.ts`, handler `route GET /v1/messages`, expression `query.sessionId`, line 453 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route GET /v1/messages`, expression `query.sessionId`, line 456 at base, 1 occurrence(s).
 - Tool: relay_get_messages; transports rest; effect mixed; decided by C-5; closes in PR-K.
 - Binding today: delegates to relay_get_messages (authorizeRelayRead decides).
 - Name lists: NL-RELAY-GETMSG.
@@ -446,7 +446,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route GET /v1/program-state/:programId:p.programId`
 
-- Where: `transport/rest.ts`, handler `route GET /v1/program-state/:programId`, expression `p.programId`, line 793 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route GET /v1/program-state/:programId`, expression `p.programId`, line 796 at base, 1 occurrence(s).
 - Tool: state_get_program_state; transports rest; effect read; decided by C-5; closes in PR-J.
 - Binding today: delegates to the handler's canRead or canWrite.
 - Evidence: The path segment becomes args.programId for state_get_program_state; the gate is in the handler.
@@ -454,7 +454,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route PATCH /v1/program-state/:programId:p.programId`
 
-- Where: `transport/rest.ts`, handler `route PATCH /v1/program-state/:programId`, expression `p.programId`, line 798 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route PATCH /v1/program-state/:programId`, expression `p.programId`, line 801 at base, 1 occurrence(s).
 - Tool: state_update_program_state; transports rest; effect write; decided by C-5; closes in PR-J.
 - Binding today: delegates to the handler's canRead or canWrite.
 - Evidence: The path segment becomes args.programId for state_update_program_state; the gate is in the handler.
@@ -462,7 +462,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route GET /v1/program-state/:programId/context-history:p.programId`
 
-- Where: `transport/rest.ts`, handler `route GET /v1/program-state/:programId/context-history`, expression `p.programId`, line 803 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route GET /v1/program-state/:programId/context-history`, expression `p.programId`, line 806 at base, 1 occurrence(s).
 - Tool: state_get_context_history; transports rest; effect read; decided by C-5; closes in PR-J.
 - Binding today: delegates to the handler's canRead or canWrite.
 - Evidence: The path segment becomes args.programId for state_get_context_history; the gate is in the handler.
@@ -470,7 +470,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route POST /v1/memory/:programId/patterns:p.programId`
 
-- Where: `transport/rest.ts`, handler `route POST /v1/memory/:programId/patterns`, expression `p.programId`, line 810 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route POST /v1/memory/:programId/patterns`, expression `p.programId`, line 813 at base, 1 occurrence(s).
 - Tool: state_store_memory; transports rest; effect write; decided by C-5; closes in PR-J.
 - Binding today: delegates to the handler's canRead or canWrite.
 - Evidence: The path segment becomes args.programId for state_store_memory; the gate is in the handler.
@@ -478,7 +478,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route GET /v1/memory/:programId/patterns:p.programId`
 
-- Where: `transport/rest.ts`, handler `route GET /v1/memory/:programId/patterns`, expression `p.programId`, line 815 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route GET /v1/memory/:programId/patterns`, expression `p.programId`, line 818 at base, 1 occurrence(s).
 - Tool: state_recall_memory; transports rest; effect read; decided by C-5; closes in PR-J.
 - Binding today: delegates to the handler's canRead or canWrite.
 - Evidence: The path segment becomes args.programId for state_recall_memory; the gate is in the handler.
@@ -486,7 +486,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route DELETE /v1/memory/:programId/patterns/:patternId:p.programId`
 
-- Where: `transport/rest.ts`, handler `route DELETE /v1/memory/:programId/patterns/:patternId`, expression `p.programId`, line 819 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route DELETE /v1/memory/:programId/patterns/:patternId`, expression `p.programId`, line 822 at base, 1 occurrence(s).
 - Tool: state_delete_memory; transports rest; effect write; decided by C-5; closes in PR-J.
 - Binding today: delegates to the handler's canRead or canWrite.
 - Evidence: The path segment becomes args.programId for state_delete_memory; the gate is in the handler.
@@ -494,7 +494,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route PATCH /v1/memory/:programId/patterns/:patternId/reinforce:p.programId`
 
-- Where: `transport/rest.ts`, handler `route PATCH /v1/memory/:programId/patterns/:patternId/reinforce`, expression `p.programId`, line 824 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route PATCH /v1/memory/:programId/patterns/:patternId/reinforce`, expression `p.programId`, line 827 at base, 1 occurrence(s).
 - Tool: state_reinforce_memory; transports rest; effect write; decided by C-5; closes in PR-J.
 - Binding today: delegates to the handler's canRead or canWrite.
 - Evidence: The path segment becomes args.programId for state_reinforce_memory; the gate is in the handler.
@@ -502,7 +502,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route GET /v1/memory/:programId/health:p.programId`
 
-- Where: `transport/rest.ts`, handler `route GET /v1/memory/:programId/health`, expression `p.programId`, line 828 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route GET /v1/memory/:programId/health`, expression `p.programId`, line 831 at base, 1 occurrence(s).
 - Tool: state_memory_health; transports rest; effect read; decided by C-5; closes in PR-J.
 - Binding today: delegates to the handler's canRead or canWrite.
 - Evidence: The path segment becomes args.programId for state_memory_health; the gate is in the handler.
@@ -510,7 +510,7 @@ Each record gives the evidence and a recommendation. The builder picks nothing; 
 
 ### `rest.route GET /v1/interrupts/peek:query.sessionId`
 
-- Where: `transport/rest.ts`, handler `route GET /v1/interrupts/peek`, expression `query.sessionId`, line 862 at base, 1 occurrence(s).
+- Where: `transport/rest.ts`, handler `route GET /v1/interrupts/peek`, expression `query.sessionId`, line 865 at base, 1 occurrence(s).
 - Tool: relay_get_messages; transports rest; effect read; decided by C-5; closes in PR-K.
 - Binding today: delegates to relay_get_messages with markAsRead false (authorizeRelayRead decides).
 - Name lists: NL-RELAY-GETMSG.
@@ -762,22 +762,22 @@ Four classes. Each is a record with `regex: none` and an anchor the test checks 
 
 | Site | Line at base | Disposition | Binding today |
 |---|---|---|---|
-| rest.route GET /v1/tasks/stats:getFirestore() | 324 | FOREIGN-READ | enforceBreaker get_tasks plus authorizeTasksRead on credentialPrincipal(auth) (PR-M row 3) |
-| rest.route GET /v1/messages/unread:getFirestore() | 421 | SELF-ONLY | no direct Firestore read: callTool get_messages (PR-M row 1) |
-| rest.route POST /v1/messages/mark_read:getFirestore() | 439 | SELF-ONLY | enforceBreaker relay_mark_read, then markReadHandler per id: target is the principal, or RELAY_READ_ALL_PRINCIPALS; broadcast ids never change state (M-D1, PR-M row 2) |
-| rest.route GET /v1/sessions/history:getFirestore() | 540 | FOREIGN-READ | callTool list_sessions with includeArchived:true: self, PULSE_PRIV or fleet.observe (PR-L row 4; PR-M row 5, M-D2) |
-| rest.route GET /v1/sprints/active:getFirestore() | 601 | FOREIGN-READ | enforceBreaker sprint_get_sprint (sprint.read), then each sprint passes mayActOnSprint(read) on credentialPrincipal(auth); others are dropped (PR-M row 6) |
-| rest.route GET /v1/gsp/proposals:getFirestore() | 755 | NOT-IDENTITY | enforceBreaker gsp_read (gsp.read); tenant-wide by ruling M-D3 (PR-M row 7) |
+| rest.route GET /v1/tasks/stats:getFirestore() | 327 | FOREIGN-READ | enforceBreaker get_tasks plus authorizeTasksRead on credentialPrincipal(auth) (PR-M row 3) |
+| rest.route GET /v1/messages/unread:getFirestore() | 424 | SELF-ONLY | no direct Firestore read: callTool get_messages (PR-M row 1) |
+| rest.route POST /v1/messages/mark_read:getFirestore() | 442 | SELF-ONLY | enforceBreaker relay_mark_read, then markReadHandler per id: target is the principal, or RELAY_READ_ALL_PRINCIPALS; broadcast ids never change state (M-D1, PR-M row 2) |
+| rest.route GET /v1/sessions/history:getFirestore() | 543 | FOREIGN-READ | callTool list_sessions with includeArchived:true: self, PULSE_PRIV or fleet.observe (PR-L row 4; PR-M row 5, M-D2) |
+| rest.route GET /v1/sprints/active:getFirestore() | 604 | FOREIGN-READ | enforceBreaker sprint_get_sprint (sprint.read), then each sprint passes mayActOnSprint(read) on credentialPrincipal(auth); others are dropped (PR-M row 6) |
+| rest.route GET /v1/gsp/proposals:getFirestore() | 758 | NOT-IDENTITY | enforceBreaker gsp_read (gsp.read); tenant-wide by ruling M-D3 (PR-M row 7) |
 
 ### 2. Calls that skip callTool (rest.ts:666, 707, 729, 859, and enrollHandler at 975)
 
 | Site | Line at base | Disposition | Binding today |
 |---|---|---|---|
-| rest.route GET /v1/budget/summary:budgetSummaryHandler | 668 | NOT-IDENTITY | enforceBreaker metrics_get_cost_summary (metrics.read); tenant aggregate by ruling M-D4 (PR-M row 8) |
-| rest.route GET /v1/dreams:dreamPeekHandler | 709 | NOT-IDENTITY | callTool dream_peek (dream.read); handler unchanged (PR-M row 9) |
-| rest.route GET /v1/gsp/namespaces:gspListNamespacesHandler | 733 | NOT-IDENTITY | enforceBreaker gsp_read (gsp.read); namespace list is tenant-wide (PR-M row 10) |
-| rest.route GET /v1/dreams/peek:dreamPeekHandler | 865 | NOT-IDENTITY | callTool dream_peek (dream.read); handler unchanged (PR-M row 9) |
-| rest.createRestRouter:enrollHandler | 982 | NOT-IDENTITY | none by design: public pre-auth route /enroll; the enrollment token is the credential and ENROLLMENT_PROGRAM_ID binds the identity (M-D5) |
+| rest.route GET /v1/budget/summary:budgetSummaryHandler | 671 | NOT-IDENTITY | enforceBreaker metrics_get_cost_summary (metrics.read); tenant aggregate by ruling M-D4 (PR-M row 8) |
+| rest.route GET /v1/dreams:dreamPeekHandler | 712 | NOT-IDENTITY | callTool dream_peek (dream.read); handler unchanged (PR-M row 9) |
+| rest.route GET /v1/gsp/namespaces:gspListNamespacesHandler | 736 | NOT-IDENTITY | enforceBreaker gsp_read (gsp.read); namespace list is tenant-wide (PR-M row 10) |
+| rest.route GET /v1/dreams/peek:dreamPeekHandler | 868 | NOT-IDENTITY | callTool dream_peek (dream.read); handler unchanged (PR-M row 9) |
+| rest.createRestRouter:enrollHandler | 985 | NOT-IDENTITY | none by design: public pre-auth route /enroll; the enrollment token is the credential and ENROLLMENT_PROGRAM_ID binds the identity (M-D5) |
 
 ### 3. Object-id handlers named in plan section 6
 
@@ -808,7 +808,7 @@ Four classes. Each is a record with `regex: none` and an anchor the test checks 
 
 | Site | Line at base | Disposition | Binding today |
 |---|---|---|---|
-| gsp.gspSearchHandler:program_state-scan | 1904 | SELF-ONLY | credentialPrincipal(auth): scope memory reads only the caller's own program_state document; STATE_ADMIN_PRINCIPALS ["mobile"] keeps every document (C-5 rule 1). fleet.observe does not widen it (PR-J). |
+| gsp.gspSearchHandler:program_state-scan | 1906 | SELF-ONLY | credentialPrincipal(auth): scope memory reads only the caller's own program_state document; STATE_ADMIN_PRINCIPALS ["mobile"] keeps every document (C-5 rule 1). fleet.observe does not widen it (PR-J). |
 
 ## All site records
 
@@ -837,8 +837,8 @@ Four classes. Each is a record with `regex: none` and an anchor the test checks 
 | tasks.getTasksHandler:args.target | a | 6 | 168 | ESCALATE | C-5 | PR-K | false |
 | tasks.createTaskHandler:args.source | a | 1 | 428 | ESCALATE | C-5 | PR-K | false |
 | tasks.createTaskHandler:args.target | a | 10 | 431 | ADDRESSED | ISO | PR-K | false |
-| gsp.gspWriteHandler:args.source | a | 1 | 434 | ESCALATE | C-5 | PR-L | false |
-| gsp.gspBootstrapHandler:args.agentId | a | 12 | 670 | FOREIGN-READ | C-4 | PR-I | false |
+| gsp.gspWriteHandler:args.source | a | 1 | 435 | ESCALATE | C-5 | PR-L | false |
+| gsp.gspBootstrapHandler:args.agentId | a | 12 | 671 | FOREIGN-READ | C-4 | PR-I | false |
 | keys.createKeyHandler:programId | c | 1 | 60 | FOREIGN-WRITE | ISO | n/a | false |
 | keys.revokeKeyHandler:keyHash | c | 1 | 154 | ESCALATE | C-5 | PR-F | false |
 | metrics.getProgramHealthHandler:args.programId | a | 4 | 859 | ESCALATE | C-5 | PR-L | false |
@@ -857,10 +857,10 @@ Four classes. Each is a record with `regex: none` and an anchor the test checks 
 | pulse.createSessionHandler:args.sessionId | a | 2 | 113 | ESCALATE | ISO | PR-L | false |
 | pulse.createSessionHandler:args.programId | a | 1 | 122 | ESCALATE | C-5 | PR-L | false |
 | pulse.updateSessionHandler:args.sessionId | a | 1 | 216 | ESCALATE | C-5 | PR-L | false |
-| pulse.listSessionsHandler:args.programId | a | 1 | 747 | ESCALATE | ISO | PR-L | false |
-| pulse.getContextUtilizationHandler:args.sessionId | a | 5 | 845 | ESCALATE | ISO | PR-L | false |
-| pulse.pauseProgramHandler:args.programId | a | 9 | 951 | ESCALATE | ISO | PR-L | false |
-| pulse.resumeProgramHandler:args.programId | a | 12 | 1021 | ESCALATE | ISO | PR-L | false |
+| pulse.listSessionsHandler:args.programId | a | 1 | 751 | ESCALATE | ISO | PR-L | false |
+| pulse.getContextUtilizationHandler:args.sessionId | a | 5 | 849 | ESCALATE | ISO | PR-L | false |
+| pulse.pauseProgramHandler:args.programId | a | 9 | 955 | ESCALATE | ISO | PR-L | false |
+| pulse.resumeProgramHandler:args.programId | a | 12 | 1025 | ESCALATE | ISO | PR-L | false |
 | rate-limits.logRateLimitEventHandler:args.sessionId | a | 2 | 82 | ATTRIBUTION | ISO | n/a | false |
 | rate-limits.getRateLimitEventsHandler:args.sessionId | a | 6 | 105 | ESCALATE | ISO | PR-L | false |
 | relay.sendMessageHandler:args.target | a | 11 | 140 | ADDRESSED | ISO | PR-K | false |
@@ -882,33 +882,33 @@ Four classes. Each is a record with `regex: none` and an anchor the test checks 
 | signal.sendAlertHandler:args.sessionId | a | 1 | 301 | ATTRIBUTION | ISO | n/a | false |
 | sprint.createSprintHandler:args.sessionId | a | 1 | 213 | ESCALATE | ISO | PR-K | false |
 | trace.queryTracesHandler:args.programId | a | 2 | 223 | ESCALATE | C-5 | PR-L | false |
-| onDemandWake.wakeTarget:userId,target,callerSource | c | 1 | 208 | ESCALATE | ISO | ISO-assign | false |
+| onDemandWake.wakeTarget:userId,target,callerSource | c | 1 | 194 | ESCALATE | ISO | ISO-assign | false |
 | callback.isAllowedPrincipal:p.uid | b | 1 | 48 | NOT-IDENTITY | ISO | n/a | false |
 | handleMcpPost.handleDelete:parsed.sessionId | b | 3 | 223 | ESCALATE | ISO | ISO-assign | false |
 | handleMcpPost.handlePost:parsed.sessionId | b | 7 | 156 | ESCALATE | ISO | ISO-assign | false |
-| rest.route GET /v1/tasks/stats:query.target | a | 1 | 316 | FOREIGN-READ | C-5 | PR-M | false |
-| rest.route GET /v1/messages/unread:query.sessionId | a | 1 | 424 | SELF-ONLY | ISO | PR-M | false |
-| rest.route GET /v1/messages:query.sessionId | a | 1 | 453 | ESCALATE | C-5 | PR-K | false |
-| rest.route GET /v1/program-state/:programId:p.programId | b | 1 | 793 | ESCALATE | C-5 | PR-J | false |
-| rest.route PATCH /v1/program-state/:programId:p.programId | b | 1 | 798 | ESCALATE | C-5 | PR-J | false |
-| rest.route GET /v1/program-state/:programId/context-history:p.programId | b | 1 | 803 | ESCALATE | C-5 | PR-J | false |
-| rest.route POST /v1/memory/:programId/patterns:p.programId | b | 1 | 810 | ESCALATE | C-5 | PR-J | false |
-| rest.route GET /v1/memory/:programId/patterns:p.programId | b | 1 | 815 | ESCALATE | C-5 | PR-J | false |
-| rest.route DELETE /v1/memory/:programId/patterns/:patternId:p.programId | b | 1 | 819 | ESCALATE | C-5 | PR-J | false |
-| rest.route PATCH /v1/memory/:programId/patterns/:patternId/reinforce:p.programId | b | 1 | 824 | ESCALATE | C-5 | PR-J | false |
-| rest.route GET /v1/memory/:programId/health:p.programId | b | 1 | 828 | ESCALATE | C-5 | PR-J | false |
-| rest.route GET /v1/interrupts/peek:query.sessionId | a | 1 | 862 | ESCALATE | C-5 | PR-K | false |
-| rest.route GET /v1/tasks/stats:getFirestore() | none | 1 | 324 | FOREIGN-READ | C-5 | PR-M | false |
-| rest.route GET /v1/messages/unread:getFirestore() | none | 1 | 421 | SELF-ONLY | ISO | PR-M | false |
-| rest.route POST /v1/messages/mark_read:getFirestore() | none | 1 | 439 | SELF-ONLY | ISO | PR-M | false |
-| rest.route GET /v1/sessions/history:getFirestore() | none | 1 | 540 | FOREIGN-READ | C-5 | PR-M | false |
-| rest.route GET /v1/sprints/active:getFirestore() | none | 1 | 601 | FOREIGN-READ | C-5 | PR-M | false |
-| rest.route GET /v1/gsp/proposals:getFirestore() | none | 1 | 755 | NOT-IDENTITY | ISO | PR-M | false |
-| rest.route GET /v1/budget/summary:budgetSummaryHandler | none | 1 | 668 | NOT-IDENTITY | ISO | PR-M | false |
-| rest.route GET /v1/dreams:dreamPeekHandler | none | 1 | 709 | NOT-IDENTITY | ISO | PR-M | false |
-| rest.route GET /v1/gsp/namespaces:gspListNamespacesHandler | none | 1 | 733 | NOT-IDENTITY | ISO | PR-M | false |
-| rest.route GET /v1/dreams/peek:dreamPeekHandler | none | 1 | 865 | NOT-IDENTITY | ISO | PR-M | false |
-| rest.createRestRouter:enrollHandler | none | 1 | 982 | NOT-IDENTITY | ISO | PR-M | false |
+| rest.route GET /v1/tasks/stats:query.target | a | 1 | 319 | FOREIGN-READ | C-5 | PR-M | false |
+| rest.route GET /v1/messages/unread:query.sessionId | a | 1 | 427 | SELF-ONLY | ISO | PR-M | false |
+| rest.route GET /v1/messages:query.sessionId | a | 1 | 456 | ESCALATE | C-5 | PR-K | false |
+| rest.route GET /v1/program-state/:programId:p.programId | b | 1 | 796 | ESCALATE | C-5 | PR-J | false |
+| rest.route PATCH /v1/program-state/:programId:p.programId | b | 1 | 801 | ESCALATE | C-5 | PR-J | false |
+| rest.route GET /v1/program-state/:programId/context-history:p.programId | b | 1 | 806 | ESCALATE | C-5 | PR-J | false |
+| rest.route POST /v1/memory/:programId/patterns:p.programId | b | 1 | 813 | ESCALATE | C-5 | PR-J | false |
+| rest.route GET /v1/memory/:programId/patterns:p.programId | b | 1 | 818 | ESCALATE | C-5 | PR-J | false |
+| rest.route DELETE /v1/memory/:programId/patterns/:patternId:p.programId | b | 1 | 822 | ESCALATE | C-5 | PR-J | false |
+| rest.route PATCH /v1/memory/:programId/patterns/:patternId/reinforce:p.programId | b | 1 | 827 | ESCALATE | C-5 | PR-J | false |
+| rest.route GET /v1/memory/:programId/health:p.programId | b | 1 | 831 | ESCALATE | C-5 | PR-J | false |
+| rest.route GET /v1/interrupts/peek:query.sessionId | a | 1 | 865 | ESCALATE | C-5 | PR-K | false |
+| rest.route GET /v1/tasks/stats:getFirestore() | none | 1 | 327 | FOREIGN-READ | C-5 | PR-M | false |
+| rest.route GET /v1/messages/unread:getFirestore() | none | 1 | 424 | SELF-ONLY | ISO | PR-M | false |
+| rest.route POST /v1/messages/mark_read:getFirestore() | none | 1 | 442 | SELF-ONLY | ISO | PR-M | false |
+| rest.route GET /v1/sessions/history:getFirestore() | none | 1 | 543 | FOREIGN-READ | C-5 | PR-M | false |
+| rest.route GET /v1/sprints/active:getFirestore() | none | 1 | 604 | FOREIGN-READ | C-5 | PR-M | false |
+| rest.route GET /v1/gsp/proposals:getFirestore() | none | 1 | 758 | NOT-IDENTITY | ISO | PR-M | false |
+| rest.route GET /v1/budget/summary:budgetSummaryHandler | none | 1 | 671 | NOT-IDENTITY | ISO | PR-M | false |
+| rest.route GET /v1/dreams:dreamPeekHandler | none | 1 | 712 | NOT-IDENTITY | ISO | PR-M | false |
+| rest.route GET /v1/gsp/namespaces:gspListNamespacesHandler | none | 1 | 736 | NOT-IDENTITY | ISO | PR-M | false |
+| rest.route GET /v1/dreams/peek:dreamPeekHandler | none | 1 | 868 | NOT-IDENTITY | ISO | PR-M | false |
+| rest.createRestRouter:enrollHandler | none | 1 | 985 | NOT-IDENTITY | ISO | PR-M | false |
 | interventions.abortTaskHandler:args.taskId | none | 1 | n/a | ESCALATE | ISO | PR-L | false |
 | interventions.escalateTaskHandler:args.taskId | none | 1 | n/a | ESCALATE | ISO | PR-L | false |
 | interventions.approveTaskHandler:args.taskId | none | 1 | n/a | ESCALATE | ISO | PR-L | false |
@@ -927,7 +927,7 @@ Four classes. Each is a record with `regex: none` and an anchor the test checks 
 | sprint.completeSprintHandler:args.sprintId | none | 1 | n/a | ESCALATE | ISO | PR-L | false |
 | sprint.getSprintHandler:args.sprintId | none | 1 | n/a | ESCALATE | ISO | PR-L | false |
 | signal.getResponseHandler:args.questionId | none | 1 | n/a | ESCALATE | ISO | PR-L | false |
-| gsp.gspSearchHandler:program_state-scan | none | 1 | 1904 | SELF-ONLY | C-4 | PR-J | false |
+| gsp.gspSearchHandler:program_state-scan | none | 1 | 1906 | SELF-ONLY | C-4 | PR-J | false |
 | gsp.gspResolveHandler:proposal.proposedBy | none | 1 | n/a | ESCALATE | ISO | PR-N | false |
 | gsp.gspResolveHandler:proposal.reviewers | none | 1 | n/a | ESCALATE | ISO | PR-N | false |
 
@@ -1080,15 +1080,15 @@ Not an ADR-015 brain bundle (PDR 4.4, R6). Caller-chosen namespace/key select a 
 
 | Tool | Tenant segment built at | Note |
 |---|---|---|
-| gsp_read | modules/gsp.ts:165 | ruled by ISO, upheld by VECTOR |
-| gsp_write | modules/gsp.ts:437 | ruled by ISO, upheld by VECTOR |
-| gsp_diff | modules/gsp.ts:499 | ruled by ISO, upheld by VECTOR |
-| gsp_bootstrap | modules/gsp.ts:760 | ruled by ISO, upheld by VECTOR |
-| gsp_seed | modules/gsp.ts:1229 | ruled by ISO, upheld by VECTOR |
-| gsp_propose | modules/gsp.ts:1340; modules/gsp.ts:1378 | ruled by ISO, upheld by VECTOR |
-| gsp_subscribe | modules/gsp.ts:231; modules/gsp.ts:261 | Added by the builder beyond the ISO list: VECTOR cited gsp.ts:230 and :259, which belong to gsp_subscribe, and subscriptions are keyed by caller-chosen namespace and key. ISO may strike it. |
-| gsp_resolve | modules/gsp.ts:1618; modules/gsp.ts:1696 | ruled by ISO, upheld by VECTOR |
-| gsp_search | modules/gsp.ts:1823 | ruled by ISO, upheld by VECTOR |
+| gsp_read | modules/gsp.ts:166 | ruled by ISO, upheld by VECTOR |
+| gsp_write | modules/gsp.ts:438 | ruled by ISO, upheld by VECTOR |
+| gsp_diff | modules/gsp.ts:500 | ruled by ISO, upheld by VECTOR |
+| gsp_bootstrap | modules/gsp.ts:761 | ruled by ISO, upheld by VECTOR |
+| gsp_seed | modules/gsp.ts:1231 | ruled by ISO, upheld by VECTOR |
+| gsp_propose | modules/gsp.ts:1342; modules/gsp.ts:1380 | ruled by ISO, upheld by VECTOR |
+| gsp_subscribe | modules/gsp.ts:232; modules/gsp.ts:262 | Added by the builder beyond the ISO list: VECTOR cited gsp.ts:230 and :259, which belong to gsp_subscribe, and subscriptions are keyed by caller-chosen namespace and key. ISO may strike it. |
+| gsp_resolve | modules/gsp.ts:1620; modules/gsp.ts:1698 | ruled by ISO, upheld by VECTOR |
+| gsp_search | modules/gsp.ts:1825 | ruled by ISO, upheld by VECTOR |
 | state_update_program_state | modules/programState.ts:583 | ruled by ISO, upheld by VECTOR |
 
 The shared path builder is gspCollectionPath at gsp.ts:66-67, which takes the tenant from its caller. gspListNamespacesHandler builds its own tenant segment at gsp.ts:123-124 (REST direct call, see the invisible-class table).
@@ -1108,16 +1108,16 @@ Columns 1 and 2 come from code. Column 3 is ISO's 30-day audit-ledger measuremen
 | NL-ESCALATION-CHAIN `modules/dispatch/interventions.ts:398` [iso, orchestrator, vector, dispatcher, legacy] (routing) | dispatch_escalate_task | members seen: none |
 | NL-GETTASKS-DEFAULT `modules/dispatch/tasks.ts:137` [mobile, dispatcher] (handler) | dispatch_get_tasks | members seen: none; non-members: iso 928, vector 386, basher 64, vector_datatrue 36, tensor 10 |
 | NL-REGISTRY-ADMIN `modules/programRegistry.ts:390` [iso, mobile, dispatcher] (handler) | programs_update_program | members seen: none |
-| NL-PULSE-PRIV `modules/pulse.ts:87` [mobile, dispatcher] (handler) | pulse_create_session, pulse_update_session, pulse_list_sessions, pulse_get_context_utilization | members seen: none; non-members: iso 356, basher 146, vector 118, vector_datatrue 2, sark 2 |
-| NL-PULSE-REGISTRY-SKIP `modules/pulse.ts:89` [mobile] (routing) | pulse_create_session, pulse_update_session | members seen: none; non-members: iso 356, basher 146, vector 118, tensor 2, vector_datatrue 2, sark 2 |
+| NL-PULSE-PRIV `modules/pulse.ts:88` [mobile, dispatcher] (handler) | pulse_create_session, pulse_update_session, pulse_list_sessions, pulse_get_context_utilization | members seen: none; non-members: iso 356, basher 146, vector 118, vector_datatrue 2, sark 2 |
+| NL-PULSE-REGISTRY-SKIP `modules/liveness.ts:22` [mobile] (routing) | pulse_create_session, pulse_update_session | members seen: none; non-members: iso 356, basher 146, vector 118, tensor 2, vector_datatrue 2, sark 2 |
 | NL-RELAY-GETMSG `modules/relay.ts:84` [mobile, dispatcher] (handler) | relay_get_messages | members seen: none; non-members: iso 772, vector_datatrue 244, vector 64, tensor 46, basher 38 |
 | NL-ACCOUNT-MERGE `modules/account-merge.ts:29` [env-driven] (handler) | admin_merge_accounts | members seen: none |
 | NL-BACKFILL-AUTH `modules/dispatch/backfillExpiresAt.ts:45` [iso] (handler) | dispatch_backfill_task_expires_at | members seen: none |
 | NL-REAP-AUTH `modules/dispatch/reapExpiredTasks.ts:100` [iso] (handler) | dispatch_reap_expired_tasks | members seen: none |
-| NL-GSP-SEED-AUTH `modules/gsp.ts:1216` [vector, iso, dispatcher, gsp-sync] (handler) | gsp_seed | members seen: gsp-sync 56 |
-| NL-REST-RELAY-MOBILE `transport/rest.ts:475` [mobile] (rest) | route POST /v1/relay/messages | not measured (no tool_call rows exist for this path) |
+| NL-GSP-SEED-AUTH `modules/gsp.ts:1218` [vector, iso, dispatcher, gsp-sync] (handler) | gsp_seed | members seen: gsp-sync 56 |
+| NL-REST-RELAY-MOBILE `transport/rest.ts:478` [mobile] (rest) | route POST /v1/relay/messages | not measured (no tool_call rows exist for this path) |
 | NL-SESSION-COMPLIANCE `middleware/sessionCompliance.ts:43` [mobile, iso, alan, vector, quorra, radia, casp, sark, basher] (middleware) | every tool via checkSessionCompliance (MCP and REST) | not measured (no tool_call rows exist for this path) |
-| NL-GSP-REVIEWERS `modules/gsp.ts:617` [iso, vector] (routing) | gsp_propose | members seen: none |
+| NL-GSP-REVIEWERS `modules/gsp.ts:618` [iso, vector] (routing) | gsp_propose | members seen: none |
 | NL-OAUTH-ALLOWLIST `oauth/callback.ts:48` [env-driven] (auth) | (OAuth sign-in; no tool handler) | not measured (no tool_call rows exist for this path) |
 | NL-OAUTH-BINDABLE `auth/oauthTokenValidator.ts:54` [scalar, oauth, oauth-service] (auth) | (OAuth token validation; no tool handler) | not measured (no tool_call rows exist for this path) |
 | NL-FIREBASE-MOBILE `auth/firebaseAuthValidator.ts:58` [mobile] (auth) | (Firebase ID-token auth; no tool handler) | not measured (no tool_call rows exist for this path) |
