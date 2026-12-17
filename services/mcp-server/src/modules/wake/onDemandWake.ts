@@ -11,6 +11,7 @@
  * - Returns structured result for dispatch() response composition
  */
 
+import { programLiveness } from "../liveness.js";
 import { getFirestore } from "../../firebase/client.js";
 import { SPAWNABLE_PROGRAMS, type ProgramLaunchConfig } from "../../config/launch.js";
 import { emitEvent } from "../events.js";
@@ -26,9 +27,6 @@ const WAKE_POLL_TIMEOUT_MS = 30_000;
 
 /** Polling interval while waiting for heartbeat */
 const WAKE_POLL_INTERVAL_MS = 5_000;
-
-/** Stale threshold: 30 minutes */
-const STALE_THRESHOLD_MS = 30 * 60 * 1000;
 
 export type WakeOutcome =
   | "success"         // Program came alive within timeout
@@ -91,20 +89,8 @@ async function getTargetHeartbeat(
   }
 
   const data = programDoc.data()!;
-  const heartbeatTime = data.lastHeartbeat?.toDate?.()
-    ? data.lastHeartbeat.toDate().getTime()
-    : 0;
-
-  if (heartbeatTime === 0) {
-    return { state: "absent", ageMs: Infinity, sessionId: data.currentSessionId || null };
-  }
-
-  const ageMs = Date.now() - heartbeatTime;
-  return {
-    state: ageMs < STALE_THRESHOLD_MS ? "alive" : "stale",
-    ageMs,
-    sessionId: data.currentSessionId || null,
-  };
+  const liveness = programLiveness(data, Date.now());
+  return { state: liveness.state, ageMs: liveness.ageMs, sessionId: data.currentSessionId || null };
 }
 
 /**

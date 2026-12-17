@@ -13,6 +13,7 @@
  *   - operational: standard read/write
  */
 
+import { programLiveness } from "./liveness.js";
 import { getFirestore } from "../firebase/client.js";
 import { AuthContext } from "../auth/authValidator.js";
 import { verifySource } from "../middleware/gate.js";
@@ -1163,7 +1164,8 @@ export async function gspBootstrapHandler(auth: AuthContext, rawArgs: unknown): 
           const data = doc.data();
           const hbAge = data.lastHeartbeat?.toDate?.()
             ? Math.round((fleetNow - data.lastHeartbeat.toDate().getTime()) / 60000) : null;
-          const isStale = hbAge !== null && hbAge > 10;
+          // Same rule as get_fleet_health and dispatch preflight: no heartbeat and no lastSeen reads stale.
+          const isStale = programLiveness(data, fleetNow).state !== "alive";
           if (isStale) staleCount++; else if (data.currentState === "working") workingCount++;
           return { programId: doc.id, state: isStale ? "stale" : (data.currentState || "idle"), heartbeatAgeMinutes: hbAge };
         });

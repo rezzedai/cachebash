@@ -27,6 +27,7 @@ import { credentialPrincipal, hasFleetObserveCapability } from "../auth/ownerAut
 import { FieldValue, Timestamp, Query } from "firebase-admin/firestore";
 
 import { logDenial, denialPrincipal } from "../auth/denialLog.js";
+import { touchProgramLastSeen } from "../modules/liveness.js";
 export class ValidationError extends Error {
   issues: Array<{ path: string; message: string; code: string }>;
   constructor(message: string, issues: Array<{ path: string; message: string; code: string }>) {
@@ -191,6 +192,7 @@ async function callTool(auth: AuthContext, req: http.IncomingMessage, toolName: 
     logDenial({ principal: denialPrincipal(auth), tool: toolName, subject: null, code: "MISSING_CAPABILITY" });
     throw new CapabilityError(toolName, capCheck.required, capCheck.held);
   }
+  touchProgramLastSeen(auth.userId, auth.keyProgramId);
 
   // WS-3: Boundary circuit breaker — server-measured mutation ceilings, fail-closed.
   // No-op (and no Firestore read) for read-only tools; only mutating calls pay this cost.
@@ -294,6 +296,7 @@ async function enforceBreaker(auth: AuthContext, toolName: string): Promise<void
     logDenial({ principal: denialPrincipal(auth), tool: toolName, subject: null, code: "MISSING_CAPABILITY" });
     throw new CapabilityError(toolName, capCheck.required, capCheck.held);
   }
+  touchProgramLastSeen(auth.userId, auth.keyProgramId);
 
   const breakerResult = await checkCircuitBreaker(auth, toolName);
   if (!breakerResult.allowed) {
