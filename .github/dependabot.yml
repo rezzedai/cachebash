@@ -2,6 +2,8 @@
 # Version updates: one grouped PR per ecosystem entry (all minor and patch, any directory).
 # Majors are ignored here (update-types does not suppress security updates) and are swept by hand.
 # Security fixes arrive as one grouped PR per ecosystem. No auto-merge workflow.
+# apps/mobile is an npm workspace: npm ci and EAS Build install it from the root
+# package-lock.json, so the '/' entry covers it and it has no lockfile of its own.
 version: 2
 updates:
 - package-ecosystem: npm
@@ -25,27 +27,10 @@ updates:
       applies-to: security-updates
       patterns:
       - '*'
-  ignore:
-  - dependency-name: '*'
-    update-types:
-    - version-update:semver-major
-- package-ecosystem: npm
-  # /apps/mobile alone (VECTOR go on cachebash#534): an Expo-major security bump
-  # opens its own PR here, so npm-security stays green for the 7 directories above.
-  directories:
-  - /apps/mobile
-  schedule:
-    interval: weekly
-  open-pull-requests-limit: 1
-  groups:
-    npm-mobile-updates:
-      applies-to: version-updates
-      patterns:
-      - '*'
-    npm-mobile-security:
-      applies-to: security-updates
-      patterns:
-      - '*'
+      # Expo SDK majors move expo, expo-* and react-native together and need a
+      # hand-built PR (cachebash#533 went red on npm ci). Excluded here, a
+      # security bump to them opens its own PR and npm-security stays green
+      # (the rule cachebash#534 introduced).
       exclude-patterns:
       - expo
       - expo-*
@@ -54,10 +39,8 @@ updates:
   - dependency-name: '*'
     update-types:
     - version-update:semver-major
-  # /apps/mobile: Expo SDK majors move expo, expo-* and react-native together and
-  # need a hand-built PR (cachebash#533 went red on npm ci). Named here so the
-  # rule survives any later narrowing of the '*' entry above. Only /apps/mobile
-  # declares these packages. update-types does not reach security updates.
+  # Named so the rule survives any later narrowing of the '*' entry above.
+  # update-types does not reach security updates.
   - dependency-name: expo
     update-types:
     - version-update:semver-major
